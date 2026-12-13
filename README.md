@@ -12,6 +12,7 @@ It adds a **Prompt Optimizer** tab to the Extra Networks area of the txt2img and
 Every answer of Danbooru and e621 is saved in `cache/tag_cache.json`, so a tag is asked only once. Each saved answer has its own time and is asked again when it is older than the days set in **Settings -> Prompt Optimizer**:
 
 - **Tag cache expires after (days, 0 = never)**: default 30. With 0 an answer never gets too old.
+- **Danbooru URL** and **e621 URL**: the addresses of the two sites (defaults `https://danbooru.donmai.us` and `https://e621.net`). An empty address or one without `http://` or `https://` uses the default. Saved answers are kept per site name, not per address: after you change an address, use **Reset Tag Cache** if the new site gives other numbers.
 - **Reset Tag Cache**: deletes the cache file. All tags are asked again at the next **Check tags**.
 
 Tags that have no posts on Danbooru and on e621 are not kept in the cache, so they are asked again every time (a tag that appears on a site later is found at once). Failed questions (no internet, site down) are asked again, too.

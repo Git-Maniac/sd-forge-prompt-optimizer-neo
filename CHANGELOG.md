@@ -12,3 +12,4 @@
 - Button "Reset Tag Cache": narrow width (`style.css`).
 - Button "Reset Tag Cache": some space above it (`style.css`).
 - README: describes the sorting and the tag cache (expiry and reset).
+- Settings "Danbooru URL" and "e621 URL": the two addresses can be changed (defaults `https://danbooru.donmai.us` and `https://e621.net`). An empty address or one without `http://` or `https://` uses the default.

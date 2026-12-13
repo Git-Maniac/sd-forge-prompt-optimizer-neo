@@ -24,10 +24,26 @@ DELAY = 0.6
 # This is the default of the setting "Tag cache expires after (days)". The only place where the number is written.
 CACHE_DAYS_DEFAULT = 30
 
-SITES = {
+# The addresses of the two sites. They are the defaults of the settings "Danbooru URL" and "e621 URL".
+# The only place where the addresses are written.
+DEFAULT_SITE_URLS = {
     "danbooru": "https://danbooru.donmai.us",
     "e621": "https://e621.net",
 }
+
+# The addresses that are used now. They start as the defaults, set_site_url() changes them.
+SITES = dict(DEFAULT_SITE_URLS)
+
+
+# Sets the address of one site (from the settings). An empty address, or one that does not start
+# with http:// or https://, is not used: the default address is taken instead.
+def set_site_url(site, url):
+    url = str(url or "").strip().rstrip("/")
+
+    if not url.lower().startswith(("http://", "https://")):
+        url = DEFAULT_SITE_URLS[site]
+
+    SITES[site] = url
 
 # Tags that only Pony XL knows. They are not on any of the two sites, so they can not be looked up.
 # (They can only be tested with images.)

@@ -26,6 +26,18 @@ def make_reset_button(**kwargs):
 def on_ui_settings():
     section = ("prompt_optimizer", "Prompt Optimizer")
 
+    # The order of the fields on the settings page is the order of the add_option calls below.
+
+    # The addresses of the two sites (for example to use a mirror). The defaults are written in tag_lookup.py only.
+    shared.opts.add_option(
+        "prompt_optimizer_danbooru_url",
+        shared.OptionInfo(tag_lookup.DEFAULT_SITE_URLS["danbooru"], "Danbooru URL", section=section),
+    )
+    shared.opts.add_option(
+        "prompt_optimizer_e621_url",
+        shared.OptionInfo(tag_lookup.DEFAULT_SITE_URLS["e621"], "e621 URL", section=section),
+    )
+
     # After this many days a saved Danbooru / e621 answer is asked again (0 = never).
     # The default is written in tag_lookup.py only.
     shared.opts.add_option(

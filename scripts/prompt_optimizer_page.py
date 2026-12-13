@@ -88,6 +88,13 @@ def read_cache_days():
         return tag_lookup.CACHE_DAYS_DEFAULT
 
 
+# Takes the two addresses from the settings (so a changed address is used at the next "Check tags")
+def apply_site_urls():
+    for site in tag_lookup.DEFAULT_SITE_URLS:
+        url = getattr(shared.opts, f"prompt_optimizer_{site}_url", "")
+        tag_lookup.set_site_url(site, url)
+
+
 # Looks up one tag and gives its table row (the answers go into the cache)
 def make_tag_row(cache, tag, max_age_days):
     if tag_lookup.is_pony_tag(tag):
@@ -136,6 +143,7 @@ def check_tags_clicked(prompt, negative, runs, sort_by):
 
     cache = tag_lookup.load_cache()
     max_age_days = read_cache_days()
+    apply_site_urls()
     prompt_rows = []
     negative_rows = []
     done = 0
