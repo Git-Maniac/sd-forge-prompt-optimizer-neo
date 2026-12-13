@@ -11,3 +11,4 @@
 - Setting "Tag cache expires after (days, 0 = never)" is a slider from 0 to 365 with a number box, like other number settings of the WebUI.
 - Button "Reset Tag Cache": narrow width (`style.css`).
 - Button "Reset Tag Cache": some space above it (`style.css`).
+- README: describes the sorting and the tag cache (expiry and reset).
