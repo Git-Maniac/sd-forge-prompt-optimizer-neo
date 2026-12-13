@@ -1,0 +1,9 @@
+/* Settings -> Prompt Optimizer */
+
+/* the button "Reset Tag Cache" is narrow (its text is short).
+   Gradio makes a button as wide as its row, so the width is limited and the minimum width is switched off. */
+#setting_prompt_optimizer_reset_cache {
+    max-width: 11rem;
+    min-width: 0 !important;
+    margin-top: 1rem;    /* a little space above, so the button is not close to the slider */
+}

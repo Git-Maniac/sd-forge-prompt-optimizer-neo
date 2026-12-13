@@ -1,0 +1,63 @@
+# The settings of this extension (Settings -> Prompt Optimizer).
+
+import gradio as gr
+from prompt_optimizer_lib import tag_lookup
+
+from modules import script_callbacks, shared
+
+# The slider of the cache expiry goes from 0 (never) to this many days
+CACHE_DAYS_MAX = 365
+
+# The elem_id of the "Reset Tag Cache" button. Forge gives every setting the elem_id "setting_" + its key.
+RESET_KEY = "prompt_optimizer_reset_cache"
+RESET_ELEM_ID = "setting_" + RESET_KEY
+
+# The text on the button. It is also the "value" of the option: Forge writes the value of an option into
+# its component after the page is loaded, so an empty value would make the button text empty.
+RESET_TEXT = "Reset Tag Cache"
+
+
+# The button of the settings page. Settings normally have a label and a value, a button has only a text,
+# so the label that Forge gives is not used.
+def make_reset_button(**kwargs):
+    return gr.Button(RESET_TEXT, elem_id=kwargs.get("elem_id"))
+
+
+def on_ui_settings():
+    section = ("prompt_optimizer", "Prompt Optimizer")
+
+    # After this many days a saved Danbooru / e621 answer is asked again (0 = never).
+    # The default is written in tag_lookup.py only.
+    shared.opts.add_option(
+        "prompt_optimizer_cache_days",
+        shared.OptionInfo(
+            tag_lookup.CACHE_DAYS_DEFAULT,
+            "Tag cache expires after (days, 0 = never)",
+            gr.Slider,
+            {"minimum": 0, "maximum": CACHE_DAYS_MAX, "step": 1},
+            section=section,
+        ),
+    )
+
+    # The button deletes the cache file. It is not a setting, so nothing is saved for it.
+    reset_option = shared.OptionInfo(RESET_TEXT, "", make_reset_button, section=section)
+    reset_option.do_not_save = True
+    shared.opts.add_option(RESET_KEY, reset_option)
+
+
+# The button was clicked: delete the cache file and tell the user
+def reset_cache_clicked():
+    if tag_lookup.reset_cache():
+        gr.Info("Prompt Optimizer: the tag cache was deleted.")
+    else:
+        gr.Info("Prompt Optimizer: there is no tag cache to delete.")
+
+
+# Forge calls this for every box it creates. When the "Reset Tag Cache" button is made, its click is connected.
+def on_after_component(component, **kwargs):
+    if kwargs.get("elem_id") == RESET_ELEM_ID:
+        component.click(fn=reset_cache_clicked, inputs=None, outputs=None, show_progress="hidden")
+
+
+script_callbacks.on_ui_settings(on_ui_settings)
+script_callbacks.on_after_component(on_after_component)

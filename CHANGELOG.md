@@ -1,0 +1,13 @@
+# Changelog
+
+## [Unreleased]
+
+### Added
+- Tab "Prompt Optimizer" in the Extra Networks area of txt2img and img2img (it reads the prompt and the negative prompt of the page) with the buttons "Count tokens" and "Check tags" (see README).
+- Tag tables are sorted from the most posts to the fewest. The choice "Sort tags by" (Danbooru posts or e621 posts) sorts the tables again without a new look up. While the tags are looked up, the tables are sorted at every step.
+- Saved tag answers (`cache/tag_cache.json`) expire: after 30 days (default) a tag is asked again on Danbooru and e621. Setting "Tag cache expires after (days, 0 = never)" in Settings -> Prompt Optimizer. Answers saved without a time are asked again once.
+- Tags without posts on Danbooru and on e621 are not kept in the cache (they are asked again every time, so a tag that appears on a site later is found). Entries like this from an older cache file are removed when the file is read.
+- Button "Reset Tag Cache" in Settings -> Prompt Optimizer: deletes the cache file `cache/tag_cache.json`.
+- Setting "Tag cache expires after (days, 0 = never)" is a slider from 0 to 365 with a number box, like other number settings of the WebUI.
+- Button "Reset Tag Cache": narrow width (`style.css`).
+- Button "Reset Tag Cache": some space above it (`style.css`).
