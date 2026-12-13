@@ -15,7 +15,7 @@ Every answer of Danbooru and e621 is saved in `cache/tag_cache.json`, so a tag i
 - **Danbooru URL** and **e621 URL**: the addresses of the two sites (defaults `https://danbooru.donmai.us` and `https://e621.net`). An empty address or one without `http://` or `https://` uses the default. Saved answers are kept per site name, not per address: after you change an address, use **Reset Tag Cache** if the new site gives other numbers.
 - **Reset Tag Cache**: deletes the cache file. All tags are asked again at the next **Check tags**.
 
-Tags that have no posts on Danbooru and on e621 are not kept in the cache, so they are asked again every time (a tag that appears on a site later is found at once). Failed questions (no internet, site down) are asked again, too.
+An answer with 0 posts (on Danbooru or on e621) is shown in the table but not kept in the cache, so that site is asked again every time (a tag that appears there later is found at once). The answer of the other site stays in the cache if it has posts. Failed questions (no internet, site down) are asked again, too.
 
 ## Install
 

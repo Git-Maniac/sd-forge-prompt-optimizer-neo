@@ -64,7 +64,7 @@ def is_pony_tag(tag):
 # ---------------------------------------------------------------------------
 
 # Reads the cache file. A missing or broken file gives an empty cache.
-# Tags without posts on both sites that an older version saved are removed (see drop_if_unknown).
+# Answers with 0 posts that an older version saved are removed (see drop_zero_posts).
 def load_cache():
     try:
         with open(CACHE_FILE, "r", encoding="utf-8") as file:
@@ -78,7 +78,7 @@ def load_cache():
         tags.add(key.split(":", 1)[1])
 
     for tag in tags:
-        drop_if_unknown(cache, tag)
+        drop_zero_posts(cache, tag)
 
     return cache
 
@@ -221,23 +221,20 @@ def get_result(cache, site, tag, max_age_days):
     return result
 
 
-# Removes a tag from the cache if it has no posts on Danbooru and on e621 (and no failed question).
-# Such a tag is asked again every time. So a tag that is added to a site later is found at once,
-# and the cache only holds tags that are worth keeping.
-def drop_if_unknown(cache, tag):
-    danbooru = cache.get(f"danbooru:{tag}")
-    e621 = cache.get(f"e621:{tag}")
+# Removes the answers with 0 posts from the cache, for every site on its own.
+# A tag with 0 posts on Danbooru or on e621 is still shown in the table, but that answer is not kept:
+# the site is asked again next time, so a tag that is added there later is found at once.
+# The answer of the other site stays in the cache if it has posts. A failed question (error) is not touched.
+def drop_zero_posts(cache, tag):
+    for site in SITES:
+        key = f"{site}:{tag}"
+        entry = cache.get(key)
 
-    # the tag was not asked on both sites (yet): nothing to decide
-    if danbooru is None or e621 is None:
-        return
+        if entry is None or entry["error"]:
+            continue
 
-    if danbooru["error"] or e621["error"]:
-        return
-
-    if effective_posts(danbooru) == 0 and effective_posts(e621) == 0:
-        del cache[f"danbooru:{tag}"]
-        del cache[f"e621:{tag}"]
+        if effective_posts(entry) == 0:
+            del cache[key]
 
 
 # ---------------------------------------------------------------------------

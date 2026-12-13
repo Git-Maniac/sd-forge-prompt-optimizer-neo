@@ -103,8 +103,8 @@ def make_tag_row(cache, tag, max_age_days):
     danbooru = tag_lookup.get_result(cache, "danbooru", tag, max_age_days)
     e621 = tag_lookup.get_result(cache, "e621", tag, max_age_days)
 
-    # tags without posts on both sites are not kept in the cache
-    tag_lookup.drop_if_unknown(cache, tag)
+    # an answer with 0 posts is shown in the table, but not kept in the cache
+    tag_lookup.drop_zero_posts(cache, tag)
 
     return tag_lookup.make_row(tag, danbooru, e621)
 
