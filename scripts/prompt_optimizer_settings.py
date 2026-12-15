@@ -17,6 +17,11 @@ RESET_ELEM_ID = "setting_" + RESET_KEY
 RESET_TEXT = "Reset Tag Cache"
 
 
+# The small gray text under a setting. These two settings decide which questions are asked, so a tag that is already
+# in the cache keeps its old answer. The text is written here, only once.
+CACHE_HINT = 'A tag that is already in the cache keeps its old answer until it expires. Press "Reset Tag Cache" below to ask all tags again.'
+
+
 # The button of the settings page. Settings normally have a label and a value, a button has only a text,
 # so the label that Forge gives is not used.
 def make_reset_button(**kwargs):
@@ -70,7 +75,7 @@ def on_ui_settings():
             tag_lookup.E621_EXTRAS_DEFAULT,
             "Ask e621 for implications and reverse aliases (switch off to check faster)",
             section=section,
-        ),
+        ).info("Switched on later: " + CACHE_HINT),
     )
 
     # The limits of the table. The defaults are written in tag_lookup.py only (DEFAULT_LIMITS).
@@ -85,16 +90,19 @@ def on_ui_settings():
         ("max_aliases", "Reverse aliases shown per site", 0, tag_lookup.FETCH_ALIASES, 1),
     ]
     for name, text, lowest, highest, step in limit_settings:
-        shared.opts.add_option(
-            f"prompt_optimizer_{name}",
-            shared.OptionInfo(
-                tag_lookup.DEFAULT_LIMITS[name],
-                text,
-                gr.Slider,
-                {"minimum": lowest, "maximum": highest, "step": step},
-                section=section,
-            ),
+        option = shared.OptionInfo(
+            tag_lookup.DEFAULT_LIMITS[name],
+            text,
+            gr.Slider,
+            {"minimum": lowest, "maximum": highest, "step": step},
+            section=section,
         )
+
+        # a higher value needs related tags that were not asked for before (see tag_lookup.related_not_wanted)
+        if name == "no_related_from_posts":
+            option.info("Raised later: " + CACHE_HINT)
+
+        shared.opts.add_option(f"prompt_optimizer_{name}", option)
 
     # The button deletes the cache file. It is not a setting, so nothing is saved for it.
     reset_option = shared.OptionInfo(RESET_TEXT, "", make_reset_button, section=section)
