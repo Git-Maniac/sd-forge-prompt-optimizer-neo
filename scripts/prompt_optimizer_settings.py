@@ -51,6 +51,51 @@ def on_ui_settings():
         ),
     )
 
+    # The pair numbers need 1 or 2 extra questions for every tag (Danbooru is slow at this), so they can be switched off.
+    # The default is written in tag_lookup.py only.
+    shared.opts.add_option(
+        "prompt_optimizer_pair_column",
+        shared.OptionInfo(
+            tag_lookup.PAIR_COLUMN_DEFAULT,
+            'Look up "Posts with previous tag" (switch off to check faster; the column stays empty)',
+            section=section,
+        ),
+    )
+
+    # e621 allows only about 2 requests per second, so its two extra questions make the check slow.
+    # The default is written in tag_lookup.py only.
+    shared.opts.add_option(
+        "prompt_optimizer_e621_extras",
+        shared.OptionInfo(
+            tag_lookup.E621_EXTRAS_DEFAULT,
+            "Ask e621 for implications and reverse aliases (switch off to check faster)",
+            section=section,
+        ),
+    )
+
+    # The limits of the table. The defaults are written in tag_lookup.py only (DEFAULT_LIMITS).
+    # A changed limit works at the next "Check tags", without a new question to the sites.
+    # (name of the limit, text on the settings page, lowest value, highest value, step)
+    limit_settings = [
+        ("max_tag_words", "Longest tag (words); a longer text is shown as a sentence", 1, 20, 1),
+        ("max_related", "Related tags shown per site", 0, tag_lookup.FETCH_RELATED, 1),
+        ("min_related_similarity", "Related tags: lowest similarity (Danbooru only, 0 to 1)", 0, 1, 0.01),
+        ("no_related_from_posts", "No related tags from this many posts on (0 = never)", 0, 1000000, 10000),
+        ("max_suggestions", "Suggestions shown per site", 0, tag_lookup.FETCH_SUGGESTIONS, 1),
+        ("max_aliases", "Reverse aliases shown per site", 0, tag_lookup.FETCH_ALIASES, 1),
+    ]
+    for name, text, lowest, highest, step in limit_settings:
+        shared.opts.add_option(
+            f"prompt_optimizer_{name}",
+            shared.OptionInfo(
+                tag_lookup.DEFAULT_LIMITS[name],
+                text,
+                gr.Slider,
+                {"minimum": lowest, "maximum": highest, "step": step},
+                section=section,
+            ),
+        )
+
     # The button deletes the cache file. It is not a setting, so nothing is saved for it.
     reset_option = shared.OptionInfo(RESET_TEXT, "", make_reset_button, section=section)
     reset_option.do_not_save = True

@@ -12,6 +12,7 @@
 # This file only builds the tab and connects the buttons. It does not change the generation.
 
 import html
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import gradio as gr
 from prompt_optimizer_lib import prompt_draw, tag_lookup
@@ -41,6 +42,11 @@ def read_cache_days():
         return tag_lookup.CACHE_DAYS_DEFAULT
 
 
+# True if the setting "Look up posts with the previous tag" is on
+def read_pair_column():
+    return bool(getattr(shared.opts, "prompt_optimizer_pair_column", tag_lookup.PAIR_COLUMN_DEFAULT))
+
+
 # Takes the two addresses from the settings (so a changed address is used at the next "Check tags")
 def apply_site_urls():
     for site in tag_lookup.DEFAULT_SITE_URLS:
@@ -48,26 +54,15 @@ def apply_site_urls():
         tag_lookup.set_site_url(site, url)
 
 
-# Looks up one tag and gives its table row (the answers go into the cache)
-# "partner" is the tag before this tag in the prompt ("" if there is none)
-def make_tag_row(cache, tag, partner, max_age_days):
-    if tag_lookup.is_pony_tag(tag):
-        return tag_lookup.make_pony_row(tag)
+# Takes the limits from the settings (so a changed limit is used at the next "Check tags")
+def apply_limits():
+    for name in tag_lookup.DEFAULT_LIMITS:
+        tag_lookup.set_limit(name, getattr(shared.opts, f"prompt_optimizer_{name}", tag_lookup.DEFAULT_LIMITS[name]))
 
-    danbooru = tag_lookup.get_result(cache, "danbooru", tag, max_age_days)
-    e621 = tag_lookup.get_result(cache, "e621", tag, max_age_days)
 
-    # an answer with 0 posts is shown in the table, but not kept in the cache
-    tag_lookup.drop_zero_posts(cache, tag)
-
-    # a tag without posts on both sites: ask for similar tags (this is not saved in the cache)
-    tag_lookup.add_suggestions(tag, danbooru, e621)
-
-    # the posts that have this tag and the tag before it together
-    results = {"danbooru": danbooru, "e621": e621}
-    combinations = tag_lookup.get_combinations(cache, tag, partner, results, max_age_days)
-
-    return tag_lookup.make_row(tag, danbooru, e621, partner, combinations)
+# Takes the setting "Ask e621 for implications and reverse aliases" (used at the next "Check tags")
+def apply_e621_extras():
+    tag_lookup.set_e621_extras(getattr(shared.opts, "prompt_optimizer_e621_extras", tag_lookup.E621_EXTRAS_DEFAULT))
 
 
 # Puts the rows in order, from the most posts to the fewest.
@@ -75,8 +70,8 @@ def make_tag_row(cache, tag, partner, max_age_days):
 def sort_rows(rows, sort_by):
     clean_rows = []
     for row in rows:
-        # an empty table gives an empty row: skip it
-        if not row[0]:
+        # an empty table gives an empty row (or a row without cells): skip it
+        if len(row) == 0 or not row[0]:
             continue
         clean_rows.append(row)
 
@@ -112,48 +107,132 @@ def make_bracket_warning(prompt, negative):
     return f'<div style="color:{WARNING_COLOR}; margin-bottom:6px;">{html.escape(message)}</div>'
 
 
+# The two states of the button "Check tags": while the check runs it can not be clicked again
+# (a second click would start a second check). The check switches it off with its first answer and on with its last.
+BUTTON_OFF = gr.update(interactive=False)
+BUTTON_ON = gr.update(interactive=True)
+
+
+def switch_check_button_on():
+    return BUTTON_ON
+
+
+# The four outputs of the check: the message (with the warning), the two tables and the state of the button.
+# "rows" holds the rows of both tables ({"prompt": {tag: row}, "negative": {tag: row}}).
+def make_outputs(warning, text, rows, sort_by, button):
+    prompt_table = make_table(list(rows["prompt"].values()), sort_by)
+    negative_table = make_table(list(rows["negative"].values()), sort_by)
+    return warning + text, prompt_table, negative_table, button
+
+
 # This is a generator: every "yield" updates the page, so the bar and the tables fill up while the tags are looked up.
+#
+# Only THIS function (one thread) writes to the cache. The worker threads only read it and give back their answers,
+# so the cache can not get mixed up. The check has two steps:
+#   1. every tag is looked up (several at the same time); a row appears as soon as its tag is done
+#   2. the pairs "tag + the tag before it" are looked up (this needs the answers of both tags, so it comes second)
 def check_tags_clicked(prompt, negative, sort_by):
     prompt_tags, prompt_partners = prompt_draw.collect_tags_with_partners(prompt)
     negative_tags, negative_partners = prompt_draw.collect_tags_with_partners(negative)
+    lists = {"prompt": (prompt_tags, prompt_partners), "negative": (negative_tags, negative_partners)}
+    rows = {"prompt": {}, "negative": {}}
 
     warning = make_bracket_warning(prompt, negative)
 
-    total = len(prompt_tags) + len(negative_tags)
-    if total == 0:
-        yield warning + "No tags found in the prompt and in the negative prompt.", make_table([], sort_by), make_table([], sort_by)
+    if len(prompt_tags) + len(negative_tags) == 0:
+        message = "No tags found in the prompt and in the negative prompt."
+        yield make_outputs(warning, message, rows, sort_by, BUTTON_ON)
         return
+
+    # every tag once (a tag can be in both lists); the Pony tags are not looked up, their rows are made at once
+    lookup_tags = []
+    done = 0
+    for tag in prompt_tags + negative_tags:
+        if tag in lookup_tags:
+            continue
+        if tag_lookup.is_pony_tag(tag):
+            done += 1
+            continue
+        lookup_tags.append(tag)
+
+    for list_name, (tags, _partners) in lists.items():
+        for tag in tags:
+            if tag_lookup.is_pony_tag(tag):
+                rows[list_name][tag] = tag_lookup.make_pony_row(tag)
+
+    total = done + len(lookup_tags)
+
+    # switch the button off at once
+    bar = make_progress_bar(done, total, f"Checking {len(lookup_tags)} tags ...")
+    yield make_outputs(warning, bar, rows, sort_by, BUTTON_OFF)
 
     cache = tag_lookup.load_cache()
     max_age_days = read_cache_days()
     apply_site_urls()
-    prompt_rows = []
-    negative_rows = []
-    done = 0
+    apply_limits()
+    apply_e621_extras()
+    results_by_tag = {}
 
-    for tag in prompt_tags:
-        prompt_rows.append(make_tag_row(cache, tag, prompt_partners.get(tag, ""), max_age_days))
-        done += 1
-        bar = make_progress_bar(done, total, f"Checked {done} of {total} tags: {tag}")
-        yield warning + bar, make_table(prompt_rows, sort_by), make_table(negative_rows, sort_by)
+    pool = ThreadPoolExecutor(max_workers=tag_lookup.MAX_PARALLEL_TAGS)
+    try:
+        # step 1: the tags
+        futures = {pool.submit(tag_lookup.look_up_tag, cache, tag, max_age_days): tag for tag in lookup_tags}
 
-        # save every 10 tags, so a stop or a crash does not lose the answers
-        if done % 10 == 0:
-            tag_lookup.save_cache(cache)
+        for future in as_completed(futures):
+            tag = futures[future]
+            results = future.result()
+            results_by_tag[tag] = results
+            tag_lookup.store_results(cache, tag, results)
 
-    for tag in negative_tags:
-        negative_rows.append(make_tag_row(cache, tag, negative_partners.get(tag, ""), max_age_days))
-        done += 1
-        bar = make_progress_bar(done, total, f"Checked {done} of {total} tags: {tag}")
-        yield warning + bar, make_table(prompt_rows, sort_by), make_table(negative_rows, sort_by)
+            # the row of this tag in the table(s) where it is (without the pair, that comes in step 2)
+            for list_name, (tags, _partners) in lists.items():
+                if tag in tags:
+                    rows[list_name][tag] = tag_lookup.make_row(tag, results["danbooru"], results["e621"])
 
-        if done % 10 == 0:
-            tag_lookup.save_cache(cache)
+            done += 1
+            bar = make_progress_bar(done, total, f"Checked {done} of {total} tags: {tag}")
+            yield make_outputs(warning, bar, rows, sort_by, BUTTON_OFF)
 
-    tag_lookup.save_cache(cache)
+            # save every 10 tags, so a stop or a crash does not lose the answers
+            if done % 10 == 0:
+                tag_lookup.save_cache(cache)
+
+        # step 2: the pairs. The same pair in both lists is asked once.
+        pairs = {}
+        if read_pair_column():
+            for list_name, (tags, partners) in lists.items():
+                for tag in tags:
+                    partner = partners.get(tag, "")
+                    if partner:
+                        pairs.setdefault((tag, partner), []).append(list_name)
+
+        pair_futures = {}
+        for tag, partner in pairs:
+            pair_futures[pool.submit(tag_lookup.look_up_pair, cache, tag, partner, results_by_tag, max_age_days)] = (tag, partner)
+
+        pairs_done = 0
+        for future in as_completed(pair_futures):
+            tag, partner = pair_futures[future]
+            combinations, new_entries = future.result()
+            cache.update(new_entries)
+
+            # the row again, now with the pair (a Pony tag is not in results_by_tag and keeps its row)
+            if tag in results_by_tag:
+                results = results_by_tag[tag]
+                for list_name in pairs[(tag, partner)]:
+                    rows[list_name][tag] = tag_lookup.make_row(tag, results["danbooru"], results["e621"], partner, combinations)
+
+            pairs_done += 1
+            bar = make_progress_bar(pairs_done, len(pairs), f"Checked {pairs_done} of {len(pairs)} pairs: {partner} + {tag}")
+            yield make_outputs(warning, bar, rows, sort_by, BUTTON_OFF)
+    finally:
+        # also after "Stop": the waiting tags are not started, the running ones end by themselves (they write nothing)
+        pool.shutdown(wait=False, cancel_futures=True)
+        tag_lookup.save_cache(cache)
+
     message = f"Done: {len(prompt_tags)} tags in the prompt, {len(negative_tags)} in the negative prompt "
     message += "(all choices, each tag once)."
-    yield warning + message, make_table(prompt_rows, sort_by), make_table(negative_rows, sort_by)
+    yield make_outputs(warning, message, rows, sort_by, BUTTON_ON)
 
 
 # The row colors (a soft background, so the text stays readable in the light and in the dark theme).
@@ -249,11 +328,12 @@ class PromptOptimizerEditor(UserMetadataEditor):
         gr.Markdown("**Negative prompt: tags**")
         negative_tag_table = gr.Dataframe(headers=TAG_HEADERS, datatype=TAG_DATATYPES, type="array", interactive=False, wrap=True)
 
-        # the bar and the tables are all outputs of the check, and Gradio's own bar is switched off
+        # the bar, the tables and the button are all outputs of the check, and Gradio's own bar is switched off.
+        # The check itself switches "Check tags" off while it runs and on again at the end (see check_tags_clicked).
         check_event = check_button.click(
             check_tags_clicked,
             inputs=[prompt_box, negative_box, sort_radio],
-            outputs=[tag_message, prompt_tag_table, negative_tag_table],
+            outputs=[tag_message, prompt_tag_table, negative_tag_table, check_button],
             show_progress="hidden",
         )
 
@@ -266,7 +346,8 @@ class PromptOptimizerEditor(UserMetadataEditor):
         )
 
         # "Stop" ends the running tag check (the answers so far are already in the cache and in the tables)
-        stop_button.click(fn=None, inputs=None, outputs=None, cancels=[check_event])
+        # (a stopped check does not reach its last answer, so "Stop" switches "Check tags" on again itself)
+        stop_button.click(switch_check_button_on, inputs=None, outputs=[check_button], cancels=[check_event], queue=False)
 
     # Forge calls this with the gallery; the tab has nothing to connect to it
     def setup_ui(self, gallery):

@@ -21,11 +21,21 @@
 - Note "looks like a sentence" for a tag with more than 5 words.
 - Warning above the bar when the prompt has not as many `{` as `}`.
 
+- Settings for the limits of the table: "Longest tag (words)", "Related tags shown per site", "Related tags: lowest similarity" (Danbooru only), "No related tags from this many posts on", "Suggestions shown per site" and "Reverse aliases shown per site". The lists are saved in full in the cache and cut when they are shown, so a changed limit works at once.
+- Setting "Look up Posts with previous tag": switch off to skip the pair questions (the column stays empty).
+- Setting "Ask e621 for implications and reverse aliases": switch off to check faster (e621 allows only about 2 requests per second).
+- No related tags for meta tags (like `highres`) and, by default, for tags with 100000 posts or more (their related tags are only the most common tags of the site). For Danbooru a related tag needs a similarity of at least 0.12.
+- "Check tags" can not be clicked while a check runs, and the bar names the tag that was checked last.
+
 ### Changed
+- Several tags (4) are looked up at the same time, and Danbooru and e621 are asked at the same time. A pause between the requests to one site keeps the rate limits (Danbooru 0.15 s, e621 0.6 s). Only the page writes to the cache, the worker threads only read it. The tables fill as tags are done; the pairs ("Posts with previous tag") come in a second step.
 - All choices of `{a|b|c}` are opened, no random draws any more: `{red|blue} hair` gives `red_hair` and `blue_hair`, `bold{|er|ing}` gives `bold`, `bolder` and `bolding`. Every piece between two commas is opened for itself (at most 500 variants). The slider "Number of draws" is removed.
 - Saved answers get a version number. Answers of an older version are asked again once, because they have not the new fields.
 - The note of a Pony only tag is shorter ("Pony XL tag, not on the sites").
 - README: describes the new columns, the colors and how the prompt is read.
+
+### Fixed
+- "Sort tags by" gave an `IndexError` when a table was empty.
 
 ### Removed
 - Buttons "Count tokens", "Suggest blocks" and "Build blocks" (they were only in the development versions) with their code, the file `block_categories.txt` and the slider "Number of draws".

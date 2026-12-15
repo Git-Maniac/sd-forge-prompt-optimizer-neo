@@ -10,20 +10,33 @@
 
 import json
 import os
+import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 # A neutral name for the requests. The sites ask for one.
 USER_AGENT = "prompt-optimizer-neo/1.0"
 
-# Seconds to wait after every request (the two sites have rate limits)
-DELAY = 0.6
+# The shortest time in seconds between the starts of two requests to the same site (the sites have rate limits:
+# e621 allows about 2 requests per second, Danbooru about 10). Several tags are asked at the same time, so all
+# requests to one site go through wait_for_turn(), which keeps this distance for all of them together.
+# The two sites are independent, so each one has its own value.
+REQUEST_INTERVAL = {"danbooru": 0.15, "e621": 0.6}
+
+# How many tags are looked up at the same time. The rate limit above is kept anyway, so this only makes sure
+# that the waiting time of one tag is used for the next tags.
+MAX_PARALLEL_TAGS = 4
 
 # After how many days a saved answer is asked again (the post counts change slowly).
 # This is the default of the setting "Tag cache expires after (days)". The only place where the number is written.
 CACHE_DAYS_DEFAULT = 30
+
+# The default of the setting "Look up posts with the previous tag" (the column "Posts with previous tag").
+# The only place where the default is written.
+PAIR_COLUMN_DEFAULT = True
 
 # The addresses of the two sites. They are the defaults of the settings "Danbooru URL" and "e621 URL".
 # The only place where the addresses are written.
@@ -50,13 +63,65 @@ def set_site_url(site, url):
 # (They can only be tested with images.)
 PONY_PREFIXES = ("score_", "source_", "rating_")
 
-# A "tag" with more words than this is most likely a sentence (real tags are short, like "large_breasts")
-MAX_TAG_WORDS = 5
+# The limits of the table. These are the defaults of the settings (Settings -> Prompt Optimizer), set_limit() changes them.
+# The only place where the defaults are written. The meaning of every limit:
+#   max_tag_words           a "tag" with more words than this is most likely a sentence (real tags are short, like "large_breasts")
+#   max_related             how many related tags are shown for one site (more would make the table too wide)
+#   max_suggestions         how many suggestions are shown for one site
+#   max_aliases             how many reverse aliases are shown for one site
+#   no_related_from_posts   from this number of posts on, a tag gets no related tags: a tag on so many posts (like "solo")
+#                           is related to the most common tags of the whole site, which says nothing (0 = never skip)
+#   min_related_similarity  Danbooru gives every related tag a similarity from 0 to 1 (cosine). A tag below this number
+#                           is only a weak connection (it often appears with the tag, but means something else).
+#                           e621 gives no such number, so this is only used for Danbooru.
+DEFAULT_LIMITS = {
+    "max_tag_words": 5,
+    "max_related": 5,
+    "max_suggestions": 3,
+    "max_aliases": 5,
+    "no_related_from_posts": 100000,
+    "min_related_similarity": 0.12,
+}
 
-# How many related tags, reverse aliases and suggestions are shown for one site (more would make the table too wide)
-MAX_RELATED = 5
-MAX_SUGGESTIONS = 3
-MAX_ALIASES = 5
+# The limits that are used now. They start as the defaults.
+LIMITS = dict(DEFAULT_LIMITS)
+
+# How many related tags, reverse aliases and suggestions are asked for and saved in the cache. The limits above only cut
+# the lists when they are shown, so a changed limit works at once, without a new question. These are also the highest
+# values of the sliders (more than this is not saved, so it could not be shown).
+FETCH_RELATED = 20
+FETCH_ALIASES = 20
+FETCH_SUGGESTIONS = 10
+
+
+# Sets one limit (from the settings). A broken or negative value gives the default.
+def set_limit(name, value):
+    default = DEFAULT_LIMITS[name]
+
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        number = -1
+
+    if number < 0:
+        number = default
+
+    # the counts are whole numbers, only the similarity has decimals
+    LIMITS[name] = int(number) if isinstance(default, int) else number
+
+
+# The default of the setting "Ask e621 for implications and reverse aliases". e621 allows only about 2 requests per
+# second, so these two extra questions (one request each) make e621 the slow site. The only place where the default is written.
+E621_EXTRAS_DEFAULT = True
+
+# True if e621 is asked for the extras. set_e621_extras() changes it (from the settings).
+e621_extras = E621_EXTRAS_DEFAULT
+
+
+def set_e621_extras(value):
+    global e621_extras
+    e621_extras = bool(value)
+
 
 # The number of the tag categories of the two sites (the sites send numbers, we show names)
 DANBOORU_CATEGORIES = {0: "general", 1: "artist", 3: "copyright", 4: "character", 5: "meta"}
@@ -65,7 +130,7 @@ CATEGORY_NAMES = {"danbooru": DANBOORU_CATEGORIES, "e621": E621_CATEGORIES}
 
 # Saved answers of an older version have not the newer fields (category, ...). With this number
 # they are asked again once. Change the number when the fields of an answer change.
-RESULT_VERSION = 3
+RESULT_VERSION = 9
 
 # The cache keys of tag pairs start with this ("combo|danbooru|long_hair|blue_eyes", the two tags sorted)
 COMBO_PREFIX = "combo|"
@@ -134,11 +199,42 @@ def save_cache(cache):
 # Questions to the sites
 # ---------------------------------------------------------------------------
 
+# The time (monotonic clock) when the next request to a site may start. Only wait_for_turn() changes this.
+next_request_time = {site: 0.0 for site in DEFAULT_SITE_URLS}
+request_lock = threading.Lock()
+
+
+# Waits until it is the turn of the caller for a request to this site. Every caller gets its own place in line,
+# so also with many tags at the same time the requests to a site keep the distance REQUEST_INTERVAL.
+def wait_for_turn(site):
+    # the place in line is taken inside the lock, the waiting is done outside (so the others can take their place)
+    with request_lock:
+        now = time.monotonic()
+        start = max(now, next_request_time[site])
+        next_request_time[site] = start + REQUEST_INTERVAL[site]
+
+    if start > now:
+        time.sleep(start - now)
+
+
+# Gives the name of the site ("danbooru" or "e621") that an address belongs to, or None
+def site_of_url(url):
+    for site, base in SITES.items():
+        if url.startswith(base):
+            return site
+    return None
+
+
 # Asks a site and gives the answer as Python data. Tries up to 4 times.
 def ask_site(url):
     last_error = None
+    site = site_of_url(url)
 
     for attempt in range(1, 5):
+        # wait for the turn before every try (also a new try is a request)
+        if site is not None:
+            wait_for_turn(site)
+
         request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
         try:
             with urllib.request.urlopen(request, timeout=30) as response:
@@ -161,11 +257,19 @@ def make_url(site, page, params):
     return f"{SITES[site]}/{page}.json?{urllib.parse.urlencode(params)}"
 
 
+# Runs one question for both sites at the same time and gives the answers: {"danbooru": ..., "e621": ...}.
+# "function" gets the site name as its first argument, then the "arguments".
+# Each site keeps its own request distance (see wait_for_turn), so the two sites do not wait for each other.
+def ask_both_sites(function, *arguments):
+    with ThreadPoolExecutor(max_workers=len(SITES)) as pool:
+        futures = {site: pool.submit(function, site, *arguments) for site in SITES}
+        return {site: future.result() for site, future in futures.items()}
+
+
 # Gives the entry of a tag (a dictionary with "post_count", "category", ...), or None if the site does not have this tag.
 def get_tag_info(site, tag):
     # without a * in the name, "name_matches" gives only the tag itself
     answer = ask_site(make_url(site, "tags", {"search[name_matches]": tag, "limit": 20}))
-    time.sleep(DELAY)
 
     for item in answer:
         if item.get("name") == tag:
@@ -184,7 +288,6 @@ def get_post_count(site, tag):
 # Gives the name that replaces this tag (an "alias"), or None.
 def get_alias(site, tag):
     answer = ask_site(make_url(site, "tag_aliases", {"search[antecedent_name]": tag, "limit": 10}))
-    time.sleep(DELAY)
 
     for item in answer:
         if item.get("status") == "active" and item.get("consequent_name"):
@@ -195,7 +298,6 @@ def get_alias(site, tag):
 # Gives the tags that this tag implies (a tag that is always added with it). The list can be empty.
 def get_implications(site, tag):
     answer = ask_site(make_url(site, "tag_implications", {"search[antecedent_name]": tag, "limit": 20}))
-    time.sleep(DELAY)
 
     implied = []
     for item in answer:
@@ -204,40 +306,41 @@ def get_implications(site, tag):
     return implied
 
 
-# Gives the tags that often come with this tag, the best first.
+# Gives the tags that often come with this tag, the best first, as [name, similarity]. e621 gives no similarity (None).
+# All are kept (up to FETCH_RELATED), the limits are used when the row is made (see visible_related).
 # Danbooru: an extra question. e621: they are already in the entry of the tag (a text like "hair 300 female 251").
 def get_related(site, tag, item):
     related = []
 
     if site == "danbooru":
         answer = ask_site(make_url(site, "related_tag", {"query": tag, "limit": 20, "order": "Cosine"}))
-        time.sleep(DELAY)
 
         for entry in answer.get("related_tags", []):
             related_tag = entry.get("tag", {})
             # the tag itself is in the list, and only normal tags (category 0) are interesting
-            if related_tag.get("name") != tag and related_tag.get("category") == 0:
-                related.append(related_tag["name"])
+            if related_tag.get("name") == tag or related_tag.get("category") != 0:
+                continue
+
+            related.append([related_tag["name"], entry.get("cosine_similarity", 0)])
     else:
         # the text is "name count name count ..."
         words = str(item.get("related_tags") or "").split()
         for name in words[0::2]:
             if name != tag:
-                related.append(name)
+                related.append([name, None])
 
-    return related[:MAX_RELATED]
+    return related[:FETCH_RELATED]
 
 
 # Gives the names that are replaced by this tag (other spellings that lead to it). The list can be empty.
 def get_reverse_aliases(site, tag):
     answer = ask_site(make_url(site, "tag_aliases", {"search[consequent_name]": tag, "limit": 20}))
-    time.sleep(DELAY)
 
     names = []
     for item in answer:
         if item.get("status") == "active" and item.get("antecedent_name"):
             names.append(item["antecedent_name"])
-    return names[:MAX_ALIASES]
+    return names[:FETCH_ALIASES]
 
 
 # Gives tags that look like a (misspelled or incomplete) tag, with their posts: [(name, posts), ...]
@@ -250,7 +353,6 @@ def get_suggestions(site, tag):
         name_key = "name"
 
     answer = ask_site(url)
-    time.sleep(DELAY)
 
     suggestions = []
     for item in answer:
@@ -258,7 +360,7 @@ def get_suggestions(site, tag):
         posts = int(item.get("post_count", 0))
         if name and name != tag and posts > 0:
             suggestions.append((name, posts))
-    return suggestions[:MAX_SUGGESTIONS]
+    return suggestions[:FETCH_SUGGESTIONS]
 
 
 # Runs a question for the extra information. If it fails, the default is given:
@@ -271,6 +373,11 @@ def try_extra(function, default, *arguments):
         return default
 
 
+# Like try_extra, but the site comes first (so ask_both_sites can call it)
+def try_extra_for_site(site, function, default, *arguments):
+    return try_extra(function, default, site, *arguments)
+
+
 # Looks up one tag on one site. Gives a small dictionary:
 #   found       True if the site has this tag
 #   posts       its number of posts
@@ -279,7 +386,7 @@ def try_extra(function, default, *arguments):
 #   category    the category of the tag as a name ("general", "artist", ...), or ""
 #   deprecated  True if the site says the tag should not be used any more (only Danbooru says this)
 #   implies     the tags that this tag implies (a list)
-#   related     the tags that often come with it (a list)
+#   related     the tags that often come with it (a list of [name, similarity]); shown with visible_related
 #   reverse_aliases  other spellings that lead to this tag (a list)
 #   suggestions similar tags for an unknown tag (a list of [name, posts]), filled by add_suggestions
 #   error       True if the question failed (no internet, site down, ...)
@@ -300,10 +407,21 @@ def look_up_on_site(site, tag):
             result["category"] = CATEGORY_NAMES[site].get(item.get("category"), "")
             result["deprecated"] = bool(item.get("is_deprecated", False))
 
+            # the extras that need a request of their own: not for e621 if the setting is off
+            # (a tag saved without them gets them when its cache entry is asked again, or after "Reset Tag Cache")
+            ask_extras = site != "e621" or e621_extras
+
             # the extras only for a tag that exists
-            result["implies"] = try_extra(get_implications, [], site, tag)
-            result["related"] = try_extra(get_related, [], site, tag, item)
-            result["reverse_aliases"] = try_extra(get_reverse_aliases, [], site, tag)
+            if ask_extras:
+                result["implies"] = try_extra(get_implications, [], site, tag)
+
+            # no question for a tag that gets no related tags anyway (see visible_related): this saves a request for
+            # the very common tags. If the limit is raised later, such a tag gets its related tags when its cache entry
+            # is asked again (it expires, or use "Reset Tag Cache").
+            if not related_not_wanted(result):
+                result["related"] = try_extra(get_related, [], site, tag, item)
+            if ask_extras:
+                result["reverse_aliases"] = try_extra(get_reverse_aliases, [], site, tag)
             return result
 
         # not a tag on this site: maybe the site replaces it by another one
@@ -325,11 +443,12 @@ def add_suggestions(tag, danbooru, e621):
         return
     if danbooru["error"] or e621["error"]:
         return
-    if tag.count("_") + 1 > MAX_TAG_WORDS:
+    if tag.count("_") + 1 > LIMITS["max_tag_words"]:
         return
 
-    danbooru["suggestions"] = try_extra(get_suggestions, [], "danbooru", tag)
-    e621["suggestions"] = try_extra(get_suggestions, [], "e621", tag)
+    answers = ask_both_sites(try_extra_for_site, get_suggestions, [], tag)
+    danbooru["suggestions"] = answers["danbooru"]
+    e621["suggestions"] = answers["e621"]
 
 
 # ---------------------------------------------------------------------------
@@ -354,7 +473,6 @@ def look_up_combination(site, tag, partner):
             answer = ask_site(make_url(site, "posts/count", {"tags": tags}))
             result["posts"] = int(answer.get("count", 0))
             result["capped"] = bool(answer.get("capped", False))
-        time.sleep(DELAY)
     except Exception as error:
         print(f"[Prompt Optimizer] pair lookup failed at {site} / {tags}: {error}")
         result["error"] = True
@@ -362,36 +480,52 @@ def look_up_combination(site, tag, partner):
     return result
 
 
-# Gives the pair answers for one tag and the tag before it: {"danbooru": answer, "e621": answer}.
-# A site is only asked if it has both tags with posts (the cache has the answer of the partner, see get_result).
-# The answers are saved in the cache; the two tags are sorted for the key, so "a + b" and "b + a" are one entry.
-def get_combinations(cache, tag, partner, results, max_age_days):
+# Gives the pair answers for one tag and the tag before it, and the new answers for the cache:
+# (combinations, new_entries). "combinations" is {"danbooru": answer, "e621": answer}.
+# A site is only asked if it has both tags with posts. "results_by_tag" has the answers of all tags of this check
+# ({tag: {"danbooru": result, "e621": result}}), so the partner is known without the cache.
+# This function does NOT write to the cache (it runs in a thread): the caller puts "new_entries" into the cache.
+# The two tags are sorted for the key, so "a + b" and "b + a" are one entry.
+def look_up_pair(cache, tag, partner, results_by_tag, max_age_days):
     combinations = {}
+    new_entries = {}
 
+    # a tag that was not looked up (a Pony tag, or a tag that is not in this check) has no pair
     if not partner or is_pony_tag(tag) or is_pony_tag(partner):
-        return combinations
+        return combinations, new_entries
+    if tag not in results_by_tag or partner not in results_by_tag:
+        return combinations, new_entries
 
     first, second = sorted([tag, partner])
 
+    # first find out which sites must be asked (and keep the fresh answers of the cache)
+    sites_to_ask = []
     for site in SITES:
-        partner_result = cache.get(f"{site}:{partner}")
-        own_result = results[site]
+        own_result = results_by_tag[tag][site]
+        partner_result = results_by_tag[partner][site]
 
         # both tags must exist on the site, otherwise the number is 0 and a question is a waste
         if not own_result["found"] or own_result["posts"] == 0:
             continue
-        if partner_result is None or not partner_result["found"]:
+        if not partner_result["found"] or partner_result["posts"] == 0:
             continue
 
-        key = f"{COMBO_PREFIX}{site}|{first}|{second}"
-        entry = cache.get(key)
-        if entry is None or not is_fresh(entry, max_age_days):
-            entry = look_up_combination(site, first, second)
-            cache[key] = entry
+        entry = cache.get(f"{COMBO_PREFIX}{site}|{first}|{second}")
+        if entry is not None and is_fresh(entry, max_age_days):
+            combinations[site] = entry
+        else:
+            sites_to_ask.append(site)
 
-        combinations[site] = entry
+    # then ask these sites at the same time
+    if sites_to_ask:
+        with ThreadPoolExecutor(max_workers=len(sites_to_ask)) as pool:
+            futures = {site: pool.submit(look_up_combination, site, first, second) for site in sites_to_ask}
+            for site, future in futures.items():
+                entry = future.result()
+                new_entries[f"{COMBO_PREFIX}{site}|{first}|{second}"] = entry
+                combinations[site] = entry
 
-    return combinations
+    return combinations, new_entries
 
 
 # True if a saved answer can still be used.
@@ -418,16 +552,34 @@ def is_fresh(entry, max_age_days):
 
 
 # Gives the result for one tag on one site. Takes it from the cache if it is there and not too old.
-# "cache" is changed by this function (a new answer is added).
+# This function only READS the cache (it runs in a thread); the caller saves the answer with store_results.
 def get_result(cache, site, tag, max_age_days):
-    key = f"{site}:{tag}"
+    entry = cache.get(f"{site}:{tag}")
 
-    if key in cache and is_fresh(cache[key], max_age_days):
-        return cache[key]
+    if entry is not None and is_fresh(entry, max_age_days):
+        return entry
 
-    result = look_up_on_site(site, tag)
-    cache[key] = result
-    return result
+    return look_up_on_site(site, tag)
+
+
+# Looks up one tag on both sites (at the same time) and, if it has no posts on both sites, asks for suggestions.
+# Gives {"danbooru": result, "e621": result}. Runs in a thread, so it only READS the cache. The caller puts the answers
+# into the cache with store_results. (Only one thread, the one of the page, writes to the cache, so nothing gets mixed up.)
+def look_up_tag(cache, tag, max_age_days):
+    results = ask_both_sites(lambda site: get_result(cache, site, tag, max_age_days))
+
+    # a tag without posts on both sites: ask for similar tags (this is not saved in the cache)
+    add_suggestions(tag, results["danbooru"], results["e621"])
+    return results
+
+
+# Puts the answers of one tag into the cache. An answer with 0 posts is shown in the table, but not kept
+# (see drop_zero_posts). Only the page (one thread) calls this.
+def store_results(cache, tag, results):
+    for site in SITES:
+        cache[f"{site}:{tag}"] = results[site]
+
+    drop_zero_posts(cache, tag)
 
 
 # Removes the answers with 0 posts from the cache, for every site on its own.
@@ -506,7 +658,32 @@ def join_implications(danbooru, e621):
 
 # The suggestions as text: "name (posts)"
 def make_suggestion_text(result):
-    return [f"{name} ({posts:,})" for name, posts in result["suggestions"]]
+    return [f"{name} ({posts:,})" for name, posts in result["suggestions"][:LIMITS["max_suggestions"]]]
+
+
+# True if a tag gets no related tags: a meta tag (like "highres") or a tag with very many posts.
+def related_not_wanted(result):
+    if result["category"] == "meta":
+        return True
+
+    limit_posts = LIMITS["no_related_from_posts"]
+    return limit_posts > 0 and result["posts"] >= limit_posts
+
+
+# The related tags of one site that are shown (names only), cut by the limits:
+# none for a tag where related_not_wanted is True, no weak connections, not too many.
+def visible_related(result):
+    if related_not_wanted(result):
+        return []
+
+    names = []
+    for name, similarity in result["related"]:
+        # e621 has no similarity (None), so its tags are not cut by it
+        if similarity is not None and similarity < LIMITS["min_related_similarity"]:
+            continue
+        names.append(name)
+
+    return names[:LIMITS["max_related"]]
 
 
 # The names of the table columns, in the order of a row (the page uses this list for its tables)
@@ -554,7 +731,7 @@ def make_pair_text(partner, combinations):
 
 
 # Makes one row for the table (the order is ROW_HEADERS).
-# "partner" is the tag before this tag in the prompt, "combinations" are the answers for the pair (see get_combinations).
+# "partner" is the tag before this tag in the prompt, "combinations" are the answers for the pair (see look_up_pair).
 def make_row(tag, danbooru, e621, partner="", combinations=None):
     remarks = [make_remark("Danbooru", danbooru), make_remark("e621", e621)]
     remarks = [remark for remark in remarks if remark != ""]
@@ -567,15 +744,15 @@ def make_row(tag, danbooru, e621, partner="", combinations=None):
 
     # a tag is written with "_" between its words, so the number of "_" tells the number of words
     words = tag.count("_") + 1
-    if words > MAX_TAG_WORDS:
+    if words > LIMITS["max_tag_words"]:
         remarks.append(f"looks like a sentence ({words} words), split it into short tags with commas")
 
     category = join_by_site([danbooru["category"], e621["category"]])
     deprecated = "yes" if danbooru["deprecated"] else ""
     implies = join_implications(danbooru, e621)
-    related = join_lists_by_site(danbooru["related"], e621["related"])
+    related = join_lists_by_site(visible_related(danbooru), visible_related(e621))
     suggestions = join_lists_by_site(make_suggestion_text(danbooru), make_suggestion_text(e621))
-    reverse_aliases = join_lists_by_site(danbooru["reverse_aliases"], e621["reverse_aliases"])
+    reverse_aliases = join_lists_by_site(danbooru["reverse_aliases"][:LIMITS["max_aliases"]], e621["reverse_aliases"][:LIMITS["max_aliases"]])
     pair = make_pair_text(partner, combinations)
     wiki = make_wiki_links(tag, danbooru, e621)
 
