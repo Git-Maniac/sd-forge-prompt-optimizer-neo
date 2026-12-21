@@ -70,6 +70,10 @@ FETCH_RELATED = 10
 FETCH_ALIASES = 10
 FETCH_SUGGESTIONS = 10
 
+# How many related tags are kept per site (with their posts). More than FETCH_RELATED, because the list is cut again when it
+# is shown (no weak connections, no tags with very many posts), and the tags that are left should still fill the list.
+RELATED_CANDIDATES = 20
+
 
 # The limits of the table. These are the defaults of the settings (Settings -> Prompt Optimizer), set_limit() changes them.
 # The only place where the defaults are written (the three list limits start at their maximum). The meaning of every limit:
@@ -79,6 +83,9 @@ FETCH_SUGGESTIONS = 10
 #   max_aliases             how many reverse aliases are shown for one site
 #   no_related_from_posts   from this number of posts on, a tag gets no related tags: a tag on so many posts (like "solo")
 #                           is related to the most common tags of the whole site, which says nothing (0 = never skip)
+#   max_related_posts       a related tag with this many posts or more is left out (0 = never). Its own limit, because a related
+#                           tag is much more common than a tag of the prompt: in a test on both sites, 1000000 left out nearly
+#                           all general tags (like female, solo, hair_ornament) and kept the useful ones (like choker, drill_hair)
 #   min_related_similarity  Danbooru gives every related tag a similarity from 0 to 1 (cosine). A tag below this number
 #                           is only a weak connection (it often appears with the tag, but means something else).
 #                           e621 gives no such number, so this is only used for Danbooru.
@@ -88,7 +95,8 @@ DEFAULT_LIMITS = {
     "max_suggestions": FETCH_SUGGESTIONS,
     "max_aliases": FETCH_ALIASES,
     "no_related_from_posts": 100000,
-    "min_related_similarity": 0.15,
+    "max_related_posts": 1000000,
+    "min_related_similarity": 0.12,
 }
 
 # The limits that are used now. They start as the defaults.
@@ -130,7 +138,7 @@ CATEGORY_NAMES = {"danbooru": DANBOORU_CATEGORIES, "e621": E621_CATEGORIES}
 
 # Saved answers of an older version have not the newer fields (category, ...). With this number
 # they are asked again once. Change the number when the fields of an answer change.
-RESULT_VERSION = 9
+RESULT_VERSION = 10
 
 # The cache keys of tag pairs start with this ("combo|danbooru|long_hair|blue_eyes", the two tags sorted)
 COMBO_PREFIX = "combo|"
@@ -306,9 +314,20 @@ def get_implications(site, tag):
     return implied
 
 
-# Gives the tags that often come with this tag, the best first, as [name, similarity]. e621 gives no similarity (None).
-# All are kept (up to FETCH_RELATED), the limits are used when the row is made (see visible_related).
-# Danbooru: an extra question. e621: they are already in the entry of the tag (a text like "hair 300 female 251").
+# Gives the posts of several tags of one site as a dictionary {name: posts}. One question for all of them.
+def get_post_counts(site, names):
+    if not names:
+        return {}
+    answer = ask_site(make_url(site, "tags", {"search[name]": ",".join(names), "limit": 100}))
+    return {entry["name"]: int(entry.get("post_count", 0)) for entry in answer if entry.get("name")}
+
+
+# Gives the tags that often come with this tag, the best first, as [name, similarity, posts].
+# e621 gives no similarity (None). "posts" is the number of posts of the related tag on this site (None if not known).
+# All are kept (up to RELATED_CANDIDATES), the limits are used when the row is made (see visible_related).
+# Danbooru: an extra question (it gives the posts of the related tags, too).
+# e621: the names are already in the entry of the tag (a text like "hair 300 female 251", the number is no post count),
+# so the posts of the names come from one more question.
 def get_related(site, tag, item):
     related = []
 
@@ -321,16 +340,26 @@ def get_related(site, tag, item):
             if related_tag.get("name") == tag or related_tag.get("category") != 0:
                 continue
 
-            related.append([related_tag["name"], entry.get("cosine_similarity", 0)])
+            related.append([related_tag["name"], entry.get("cosine_similarity", 0), related_tag.get("post_count")])
     else:
         # the text is "name count name count ...". A tag without related tags has the text "[]" (an empty list as text),
         # which is not a tag name.
         words = str(item.get("related_tags") or "").split()
+        names = []
         for name in words[0::2]:
             if name != tag and name != "[]":
-                related.append([name, None])
+                names.append(name)
+        names = names[:RELATED_CANDIDATES]
 
-    return related[:FETCH_RELATED]
+        # the posts are only needed to skip very common tags (see visible_related), so the question is only asked if the
+        # limit is on. If it fails, the names are kept without posts (and are not skipped).
+        posts_of = {}
+        if LIMITS["max_related_posts"] > 0:
+            posts_of = try_extra(get_post_counts, {}, site, names)
+        for name in names:
+            related.append([name, None, posts_of.get(name)])
+
+    return related[:RELATED_CANDIDATES]
 
 
 # Gives the names that are replaced by this tag (other spellings that lead to it). The list can be empty.
@@ -387,7 +416,7 @@ def try_extra_for_site(site, function, default, *arguments):
 #   category    the category of the tag as a name ("general", "artist", ...), or ""
 #   deprecated  True if the site says the tag should not be used any more (only Danbooru says this)
 #   implies     the tags that this tag implies (a list)
-#   related     the tags that often come with it (a list of [name, similarity]); shown with visible_related
+#   related     the tags that often come with it (a list of [name, similarity, posts]); shown with visible_related
 #   reverse_aliases  other spellings that lead to this tag (a list)
 #   suggestions similar tags for an unknown tag (a list of [name, posts]), filled by add_suggestions
 #   error       True if the question failed (no internet, site down, ...)
@@ -672,15 +701,21 @@ def related_not_wanted(result):
 
 
 # The related tags of one site that are shown (names only), cut by the limits:
-# none for a tag where related_not_wanted is True, no weak connections, not too many.
+# none for a tag where related_not_wanted is True, no weak connections, no tags with very many posts (a related
+# tag like "female" or "solo" says nothing), not too many.
 def visible_related(result):
     if related_not_wanted(result):
         return []
 
     names = []
-    for name, similarity in result["related"]:
+    limit_posts = LIMITS["max_related_posts"]
+    for name, similarity, *rest in result["related"]:
+        posts = rest[0] if rest else None
         # "[]" is no tag (e621 gives it for a tag without related tags; older cache entries can still have it)
         if name == "[]":
+            continue
+        # a tag with very many posts is skipped (its own limit, see DEFAULT_LIMITS). Posts that are not known are kept.
+        if limit_posts > 0 and posts is not None and posts >= limit_posts:
             continue
         # e621 has no similarity (None), so its tags are not cut by it
         if similarity is not None and similarity < LIMITS["min_related_similarity"]:

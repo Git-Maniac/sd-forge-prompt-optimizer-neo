@@ -9,9 +9,14 @@
 }
 
 /* The tag tables: a column is only as wide as its content.
-   Gradio measures the columns with a hidden table that is as wide as the page (width: 100%), so the free space is shared
-   between all columns and an almost empty column (like Suggestions) gets very wide. With width: auto the hidden table
-   is only as wide as its content needs (but never wider than the page, long texts still wrap). */
+   Gradio makes the columns in two steps: a hidden table measures every column, then the visible table gets these widths.
+   Both tables are as wide as the page (width: 100%), so the free space is shared between all columns and an almost empty
+   column (like Suggestions) gets very wide. With width: max-content a table is only as wide as its columns need, and
+   max-width keeps it inside the page (long texts then wrap). "!important" is needed, because Gradio's own CSS
+   for this element is as specific as this one.
+   Only the outer "table" gets this. In the visible table the header (thead) and the rows (tbody) are two blocks of their own
+   (both width: 100% of the table): they must keep the same width, or the headers do not sit above their columns. */
 .prompt-optimizer-table table {
-    width: auto;
+    width: max-content !important;
+    max-width: 100% !important;
 }

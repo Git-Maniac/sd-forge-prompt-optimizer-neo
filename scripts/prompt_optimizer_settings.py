@@ -84,6 +84,7 @@ def on_ui_settings():
     limit_settings = [
         ("max_tag_words", "Longest tag (words); a longer text is shown as a sentence", 1, 10, 1),
         ("max_related", "Related tags shown per site", 0, tag_lookup.FETCH_RELATED, 1),
+        ("max_related_posts", "Related tags: no tag with this many posts on (0 = never)", 0, 5000000, 100000),
         ("min_related_similarity", "Related tags: lowest similarity (Danbooru only, 0 to 1)", 0, 1, 0.01),
         ("no_related_from_posts", "No related tags from this many posts on (0 = never)", 0, 1000000, 10000),
         ("max_suggestions", "Suggestions shown per site", 0, tag_lookup.FETCH_SUGGESTIONS, 1),
@@ -99,7 +100,7 @@ def on_ui_settings():
         )
 
         # a higher value needs related tags that were not asked for before (see tag_lookup.related_not_wanted)
-        if name == "no_related_from_posts":
+        if name in ("no_related_from_posts", "max_related_posts"):
             option.info("Raised later: " + CACHE_HINT)
 
         shared.opts.add_option(f"prompt_optimizer_{name}", option)
