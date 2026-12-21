@@ -67,6 +67,8 @@ def apply_e621_extras():
 
 # Puts the rows in order, from the most posts to the fewest.
 # "sort_by" is one of SORT_CHOICES. The other site and then the name decide when the posts are equal.
+# Pony only tags always come last: they have 0 posts on purpose, so they must not be mixed with unknown tags
+# (0 posts and a real problem), which come right after the tags with posts.
 def sort_rows(rows, sort_by):
     clean_rows = []
     for row in rows:
@@ -75,10 +77,11 @@ def sort_rows(rows, sort_by):
             continue
         clean_rows.append(row)
 
+    # False (0) sorts before True (1), so the Pony only tags go to the end
     if sort_by == "e621 posts":
-        return sorted(clean_rows, key=lambda row: (-row[2], -row[1], row[0]))
+        return sorted(clean_rows, key=lambda row: (tag_lookup.is_pony_tag(row[0]), -row[2], -row[1], row[0]))
 
-    return sorted(clean_rows, key=lambda row: (-row[1], -row[2], row[0]))
+    return sorted(clean_rows, key=lambda row: (tag_lookup.is_pony_tag(row[0]), -row[1], -row[2], row[0]))
 
 
 # The orange progress bar as a small piece of HTML (Gradio 4.40 cannot show its own bar on one component only).

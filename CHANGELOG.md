@@ -34,6 +34,7 @@
 - The note of a Pony only tag is shorter ("Pony XL tag, not on the sites").
 - README: describes the new columns, the colors and how the prompt is read.
 - The three list limits ("Related tags", "Suggestions" and "Reverse aliases" shown per site) start at their highest value (10). The slider "Longest tag (words)" goes up to 10 (was 20).
+- Pony only tags are always the last rows of the tag tables, so unknown tags (0 posts, red) come right after the tags with posts.
 - The tag tables: a column is only as wide as its content (`style.css`), an almost empty column like "Suggestions" is not wide any more.
 
 ### Fixed
