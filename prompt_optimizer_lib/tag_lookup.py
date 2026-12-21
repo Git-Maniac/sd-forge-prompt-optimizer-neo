@@ -792,7 +792,14 @@ def make_row(tag, danbooru, e621, partner="", combinations=None):
         remarks.append(f"looks like a sentence ({words} words), split it into short tags with commas")
 
     category = join_by_site([danbooru["category"], e621["category"]])
-    deprecated = "yes" if danbooru["deprecated"] else ""
+    # the names of the sites that call the tag deprecated (e621 has no such flag at the moment, but its answer
+    # is read in the same way, so it would be named, too)
+    deprecated_sites = []
+    if danbooru["deprecated"]:
+        deprecated_sites.append("Danbooru")
+    if e621["deprecated"]:
+        deprecated_sites.append("e621")
+    deprecated = ", ".join(deprecated_sites)
     implies = join_implications(danbooru, e621)
     related = join_lists_by_site(visible_related(danbooru), visible_related(e621))
     suggestions = join_lists_by_site(make_suggestion_text(danbooru), make_suggestion_text(e621))

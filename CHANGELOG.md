@@ -36,6 +36,7 @@
 - The three list limits ("Related tags", "Suggestions" and "Reverse aliases" shown per site) start at their highest value (10). The slider "Longest tag (words)" goes up to 10 (was 20).
 - Related tags with very many posts themselves (like `female`, `solo` or `mammal` on e621) are left out. New setting "Related tags: no tag with this many posts on" (default 1000000, 0 = never; a test on both sites showed that this leaves out the general tags and keeps the useful ones) (the posts of the e621 related tags come from one more request per tag). Saved answers are asked again once.
 - New order of the table columns: Tag, Danbooru posts, e621 posts, Category, Aliases, Reverse aliases, Implies, Related tags, Posts with previous tag, Suggestions, Deprecated, Wiki, Note.
+- Column "Deprecated" names the site that says so (`Danbooru`, `e621` or both) instead of `yes`.
 - New table column "Aliases" with the tag that replaces the tag on a site. The note "alias of ..." is gone, the Note column keeps `not found`, errors and the other notes.
 - Pony only tags are always the last rows of the tag tables, so unknown tags (0 posts, red) come right after the tags with posts.
 - The tag tables: a column is only as wide as its content (`style.css`), an almost empty column like "Suggestions" is not wide any more.
