@@ -63,16 +63,20 @@ def set_site_url(site, url):
 # (They can only be tested with images.)
 PONY_PREFIXES = ("score_", "source_", "rating_")
 
-# How many related tags, reverse aliases and suggestions are asked for and saved in the cache. The limits below only cut
-# the lists when they are shown, so a changed limit works at once, without a new question. These are also the highest
-# values of the sliders (more than this is not saved, so it could not be shown).
+# The highest values of the sliders for the related tags, the reverse aliases and the suggestions (the related tags are
+# the number that can be shown, see RELATED_CANDIDATES for the number that is saved). The reverse aliases and the
+# suggestions are asked for and saved in the cache with this number: the limits below only cut the lists when they are
+# shown, so a changed limit works at once, without a new question (more than this is not saved, so it could not be shown).
 FETCH_RELATED = 10
 FETCH_ALIASES = 10
 FETCH_SUGGESTIONS = 10
 
 # How many related tags are kept per site (with their posts). More than FETCH_RELATED, because the list is cut again when it
 # is shown (no weak connections, no tags with very many posts), and the tags that are left should still fill the list.
-RELATED_CANDIDATES = 20
+# 25 because e621 gives at most about 24 names per tag, so the whole list is kept (measured with 30 tags: with 20 about
+# 0.8 tags per tag were lost). Danbooru is asked for 20 (its list is sorted by similarity, so more would not add tags
+# above the lowest similarity).
+RELATED_CANDIDATES = 25
 
 
 # The limits of the table. These are the defaults of the settings (Settings -> Prompt Optimizer), set_limit() changes them.
