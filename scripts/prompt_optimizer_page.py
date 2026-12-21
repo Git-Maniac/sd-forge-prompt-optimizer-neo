@@ -324,9 +324,9 @@ class PromptOptimizerEditor(UserMetadataEditor):
         tag_message = gr.HTML()
         sort_radio = gr.Radio(SORT_CHOICES, value=SORT_CHOICES[0], label="Sort tags by (most posts first)")
         gr.Markdown("**Prompt: tags**")
-        prompt_tag_table = gr.Dataframe(headers=TAG_HEADERS, datatype=TAG_DATATYPES, type="array", interactive=False, wrap=True)
+        prompt_tag_table = gr.Dataframe(headers=TAG_HEADERS, datatype=TAG_DATATYPES, type="array", interactive=False, wrap=True, elem_classes=["prompt-optimizer-table"])
         gr.Markdown("**Negative prompt: tags**")
-        negative_tag_table = gr.Dataframe(headers=TAG_HEADERS, datatype=TAG_DATATYPES, type="array", interactive=False, wrap=True)
+        negative_tag_table = gr.Dataframe(headers=TAG_HEADERS, datatype=TAG_DATATYPES, type="array", interactive=False, wrap=True, elem_classes=["prompt-optimizer-table"])
 
         # the bar, the tables and the button are all outputs of the check, and Gradio's own bar is switched off.
         # The check itself switches "Check tags" off while it runs and on again at the end (see check_tags_clicked).

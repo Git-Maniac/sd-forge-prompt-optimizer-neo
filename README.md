@@ -59,12 +59,12 @@ All settings are in **Settings -> Prompt Optimizer**:
 - **Ask e621 for implications and reverse aliases**: default on. e621 is the slow site (2 requests per second), and these two questions are 2 of its 3 requests per tag. Switch off to check faster; the two columns then only have the Danbooru values. A tag saved without them gets them when its cache entry is asked again (or after **Reset Tag Cache**).
 - **Look up "Posts with previous tag"**: default on. Switch off to save 1 or 2 requests per tag (Danbooru is slow at counting pairs). The column stays empty.
 - **Limits of the table** (they only cut the lists when they are shown, so a change works at the next **Check tags** without new questions):
-    - **Longest tag (words)**: default 5. A longer text gets the note `looks like a sentence`.
-    - **Related tags shown per site**: default 5.
-    - **Related tags: lowest similarity** (Danbooru only, 0 to 1): default 0.12. A related tag below this is only a weak connection (it often appears with the tag but means something else). e621 gives no similarity.
+    - **Longest tag (words)**: default 5 (up to 10). A longer text gets the note `looks like a sentence`.
+    - **Related tags shown per site**: default 10 (up to 10).
+    - **Related tags: lowest similarity** (Danbooru only, 0 to 1): default 0.15. A related tag below this is only a weak connection (it often appears with the tag but means something else). e621 gives no similarity.
     - **No related tags from this many posts on**: default 100000 (0 = never). Such a tag is not even asked for related tags, to save a request. If you raise this value later, tags that were skipped get their related tags when their cache entry is asked again (or after **Reset Tag Cache**).
-    - **Suggestions shown per site**: default 3 (up to 10).
-    - **Reverse aliases shown per site**: default 5 (up to 20).
+    - **Suggestions shown per site**: default 10 (up to 10).
+    - **Reverse aliases shown per site**: default 10 (up to 10).
 - **Reset Tag Cache**: deletes the cache file. All tags are asked again at the next **Check tags**.
 
 ## Tag cache

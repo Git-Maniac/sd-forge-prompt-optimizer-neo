@@ -1,4 +1,4 @@
-/* Settings -> Prompt Optimizer */
+/* Settings -> Prompt Optimizer, and the tag tables of the Prompt Optimizer tab */
 
 /* the button "Reset Tag Cache" is narrow (its text is short).
    Gradio makes a button as wide as its row, so the width is limited and the minimum width is switched off. */
@@ -6,4 +6,12 @@
     max-width: 11rem;
     min-width: 0 !important;
     margin-top: 1rem;    /* a little space above, so the button is not close to the slider */
+}
+
+/* The tag tables: a column is only as wide as its content.
+   Gradio measures the columns with a hidden table that is as wide as the page (width: 100%), so the free space is shared
+   between all columns and an almost empty column (like Suggestions) gets very wide. With width: auto the hidden table
+   is only as wide as its content needs (but never wider than the page, long texts still wrap). */
+.prompt-optimizer-table table {
+    width: auto;
 }

@@ -82,7 +82,7 @@ def on_ui_settings():
     # A changed limit works at the next "Check tags", without a new question to the sites.
     # (name of the limit, text on the settings page, lowest value, highest value, step)
     limit_settings = [
-        ("max_tag_words", "Longest tag (words); a longer text is shown as a sentence", 1, 20, 1),
+        ("max_tag_words", "Longest tag (words); a longer text is shown as a sentence", 1, 10, 1),
         ("max_related", "Related tags shown per site", 0, tag_lookup.FETCH_RELATED, 1),
         ("min_related_similarity", "Related tags: lowest similarity (Danbooru only, 0 to 1)", 0, 1, 0.01),
         ("no_related_from_posts", "No related tags from this many posts on (0 = never)", 0, 1000000, 10000),

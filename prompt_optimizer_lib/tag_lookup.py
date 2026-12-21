@@ -63,8 +63,16 @@ def set_site_url(site, url):
 # (They can only be tested with images.)
 PONY_PREFIXES = ("score_", "source_", "rating_")
 
+# How many related tags, reverse aliases and suggestions are asked for and saved in the cache. The limits below only cut
+# the lists when they are shown, so a changed limit works at once, without a new question. These are also the highest
+# values of the sliders (more than this is not saved, so it could not be shown).
+FETCH_RELATED = 10
+FETCH_ALIASES = 10
+FETCH_SUGGESTIONS = 10
+
+
 # The limits of the table. These are the defaults of the settings (Settings -> Prompt Optimizer), set_limit() changes them.
-# The only place where the defaults are written. The meaning of every limit:
+# The only place where the defaults are written (the three list limits start at their maximum). The meaning of every limit:
 #   max_tag_words           a "tag" with more words than this is most likely a sentence (real tags are short, like "large_breasts")
 #   max_related             how many related tags are shown for one site (more would make the table too wide)
 #   max_suggestions         how many suggestions are shown for one site
@@ -76,23 +84,15 @@ PONY_PREFIXES = ("score_", "source_", "rating_")
 #                           e621 gives no such number, so this is only used for Danbooru.
 DEFAULT_LIMITS = {
     "max_tag_words": 5,
-    "max_related": 5,
-    "max_suggestions": 3,
-    "max_aliases": 5,
+    "max_related": FETCH_RELATED,
+    "max_suggestions": FETCH_SUGGESTIONS,
+    "max_aliases": FETCH_ALIASES,
     "no_related_from_posts": 100000,
-    "min_related_similarity": 0.12,
+    "min_related_similarity": 0.15,
 }
 
 # The limits that are used now. They start as the defaults.
 LIMITS = dict(DEFAULT_LIMITS)
-
-# How many related tags, reverse aliases and suggestions are asked for and saved in the cache. The limits above only cut
-# the lists when they are shown, so a changed limit works at once, without a new question. These are also the highest
-# values of the sliders (more than this is not saved, so it could not be shown).
-FETCH_RELATED = 20
-FETCH_ALIASES = 20
-FETCH_SUGGESTIONS = 10
-
 
 # Sets one limit (from the settings). A broken or negative value gives the default.
 def set_limit(name, value):
@@ -323,10 +323,11 @@ def get_related(site, tag, item):
 
             related.append([related_tag["name"], entry.get("cosine_similarity", 0)])
     else:
-        # the text is "name count name count ..."
+        # the text is "name count name count ...". A tag without related tags has the text "[]" (an empty list as text),
+        # which is not a tag name.
         words = str(item.get("related_tags") or "").split()
         for name in words[0::2]:
-            if name != tag:
+            if name != tag and name != "[]":
                 related.append([name, None])
 
     return related[:FETCH_RELATED]
@@ -678,6 +679,9 @@ def visible_related(result):
 
     names = []
     for name, similarity in result["related"]:
+        # "[]" is no tag (e621 gives it for a tag without related tags; older cache entries can still have it)
+        if name == "[]":
+            continue
         # e621 has no similarity (None), so its tags are not cut by it
         if similarity is not None and similarity < LIMITS["min_related_similarity"]:
             continue
