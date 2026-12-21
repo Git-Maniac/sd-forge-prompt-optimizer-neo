@@ -22,7 +22,7 @@ from modules.ui_extra_networks_user_metadata import UserMetadataEditor
 
 TAG_HEADERS = tag_lookup.ROW_HEADERS
 # the column "Wiki" holds links, so it is Markdown
-TAG_DATATYPES = ["str", "number", "number", "str", "str", "str", "str", "str", "str", "str", "markdown", "str"]
+TAG_DATATYPES = ["str", "number", "number", "str", "str", "str", "str", "str", "str", "str", "str", "markdown", "str"]
 
 # The two ways to sort the tag tables (both from the most posts to the fewest).
 # The first one is the default. The names are the same as the column names.

@@ -22,14 +22,15 @@ One table for the prompt and one for the negative prompt. Every tag that can app
 | Tag | the tag, written like on Danbooru (`long_hair`) |
 | Danbooru posts / e621 posts | the number of posts of the tag, or of the tag that replaces it (alias) |
 | Category | `general`, `artist`, `copyright`, `character` or `meta` (e621 also `species`, `invalid`, `lore`). If the two sites differ, both are named. A tag of the category `artist` or `character` makes the model draw that artist or character. |
-| Deprecated | `yes` if Danbooru says the tag should not be used any more (e621 has no such flag) |
+| Aliases | the tag that replaces this tag, if the site has no tag of this name but an alias (`1girls` is replaced by `1girl`). The posts of this tag are in the columns "Danbooru posts" and "e621 posts" |
+| Reverse aliases | other spellings that lead to this tag (`1girls` leads to `1girl`) |
 | Implies | tags that are added automatically with this tag (for example `cat_ears` implies `animal_ears`) |
 | Related tags | tags that often come with it (Danbooru: normal tags with the best match, only if the similarity is high enough; e621: the list of the site). Related tags that have very many posts themselves (like `female`) are left out. Not shown for meta tags like `highres` and for tags with very many posts (like `solo`), because their related tags are only the most common tags of the whole site. A related tag with very many posts itself (like `female` or `solo`) is left out, too . The limits are settings, see below. |
-| Suggestions | only for a tag with no posts on both sites: similar tags that exist, with their posts (finds typos like `large_breast`) |
-| Reverse aliases | other spellings that lead to this tag (`1girls` leads to `1girl`) |
 | Posts with previous tag | how many posts have this tag **and** the tag before it in the prompt together, for example `cat_ears: Danbooru 91,903; e621 0`. It shows if two tags are used together at all. `too many to count` means the site can not count a very common pair, `123+` means the site only counts up to a limit. Only asked on a site that has both tags. Can be switched off in the settings. |
+| Suggestions | only for a tag with no posts on both sites: similar tags that exist, with their posts (finds typos like `large_breast`) |
+| Deprecated | `yes` if Danbooru says the tag should not be used any more (e621 has no such flag). It is a flag set by Danbooru users, not calculated here; the reason is on the wiki page of the tag (for example `eyebrows`: most characters have eyebrows, so use a more exact tag like `raised_eyebrows`). Such a tag can still have many posts and work in a model |
 | Wiki | links to the wiki page of the tag on the sites that have it (the explanation of the tag) |
-| Note | `alias of ...`, `not found`, `NOT KNOWN on both sites` (0 posts on both sites), `error (no answer)`, `looks like a sentence`, or the hint for a Pony only tag |
+| Note | `not found`, `NOT KNOWN on both sites` (0 posts on both sites), `error (no answer)`, `looks like a sentence`, or the hint for a Pony only tag |
 
 **Colors of the rows:**
 
@@ -61,7 +62,7 @@ All settings are in **Settings -> Prompt Optimizer**:
 - **Limits of the table** (they only cut the lists when they are shown, so a change works at the next **Check tags** without new questions):
     - **Longest tag (words)**: default 5 (up to 10). A longer text gets the note `looks like a sentence`.
     - **Related tags shown per site**: default 10 (up to 10).
-    - **Related tags: lowest similarity** (Danbooru only, 0 to 1): default 0.15. A related tag below this is only a weak connection (it often appears with the tag but means something else). e621 gives no similarity.
+    - **Related tags: lowest similarity** (Danbooru only, 0 to 1): default 0.12. A related tag below this is only a weak connection (it often appears with the tag but means something else). e621 gives no similarity.
     - **Related tags: no tag with this many posts on**: default 1000000 (0 = never). A related tag with this many posts or more is left out. e621 gives mostly very common tags (like `female`, `mammal` or `solo`), which say nothing. The posts of the e621 related tags are asked in one extra request per tag (Danbooru gives them already). If you set a limit later after it was 0, use **Reset Tag Cache**.
     - **No related tags from this many posts on**: default 100000 (0 = never). Such a tag is not even asked for related tags, to save a request. If you raise this value later, tags that were skipped get their related tags when their cache entry is asked again (or after **Reset Tag Cache**).
     - **Suggestions shown per site**: default 10 (up to 10).

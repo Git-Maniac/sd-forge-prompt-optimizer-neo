@@ -651,8 +651,9 @@ def make_remark(site_name, result):
         return f"{site_name}: error (no answer)"
     if result["found"]:
         return ""
+    # a tag that a site replaces by another one is not "not found": the new name is in the column "Aliases"
     if result["alias"]:
-        return f"{site_name}: alias of {result['alias']}"
+        return ""
     return f"{site_name}: not found"
 
 
@@ -731,8 +732,8 @@ def visible_related(result):
 
 # The names of the table columns, in the order of a row (the page uses this list for its tables)
 ROW_HEADERS = [
-    "Tag", "Danbooru posts", "e621 posts", "Category", "Deprecated", "Implies", "Related tags", "Suggestions",
-    "Reverse aliases", "Posts with previous tag", "Wiki", "Note",
+    "Tag", "Danbooru posts", "e621 posts", "Category", "Aliases", "Reverse aliases", "Implies", "Related tags",
+    "Posts with previous tag", "Suggestions", "Deprecated", "Wiki", "Note",
 ]
 
 
@@ -795,18 +796,20 @@ def make_row(tag, danbooru, e621, partner="", combinations=None):
     implies = join_implications(danbooru, e621)
     related = join_lists_by_site(visible_related(danbooru), visible_related(e621))
     suggestions = join_lists_by_site(make_suggestion_text(danbooru), make_suggestion_text(e621))
+    # the tag that replaces this tag (only a tag that does not exist on the site has one)
+    aliases = join_by_site([danbooru["alias"] or "", e621["alias"] or ""])
     reverse_aliases = join_lists_by_site(danbooru["reverse_aliases"][:LIMITS["max_aliases"]], e621["reverse_aliases"][:LIMITS["max_aliases"]])
     pair = make_pair_text(partner, combinations)
     wiki = make_wiki_links(tag, danbooru, e621)
 
     return [
         tag, effective_posts(danbooru), effective_posts(e621),
-        category, deprecated, implies, related, suggestions,
-        reverse_aliases, pair, wiki,
+        category, aliases, reverse_aliases, implies, related,
+        pair, suggestions, deprecated, wiki,
         "; ".join(remarks),
     ]
 
 
 # The row of a Pony only tag (it is not looked up)
 def make_pony_row(tag):
-    return [tag, 0, 0, "", "", "", "", "", "", "", "", "Pony XL tag, not on the sites"]
+    return [tag, 0, 0, "", "", "", "", "", "", "", "", "", "Pony XL tag, not on the sites"]
