@@ -24,7 +24,7 @@
 - Settings for the limits of the table: "Longest tag (words)", "Related tags shown per site", "Related tags: lowest similarity" (Danbooru only), "No related tags from this many posts on", "Suggestions shown per site" and "Reverse aliases shown per site". The lists are saved in full in the cache and cut when they are shown, so a changed limit works at once.
 - Setting "Look up Posts with previous tag": switch off to skip the pair questions (the column stays empty).
 - Setting "Ask e621 for implications and reverse aliases": switch off to check faster (e621 allows only about 2 requests per second).
-- No related tags for meta tags (like `highres`) and, by default, for tags with 100000 posts or more (their related tags are only the most common tags of the site). For Danbooru a related tag needs a similarity of at least 0.12.
+- No related tags for meta tags (like `highres`) and, by default, for tags with 100000 posts or more (their related tags are only the most common tags of the site). For Danbooru a related tag needs a similarity of at least 0.15.
 - "Check tags" can not be clicked while a check runs, and the bar names the tag that was checked last.
 
 ### Changed
@@ -33,9 +33,12 @@
 - Saved answers get a version number. Answers of an older version are asked again once, because they have not the new fields.
 - The note of a Pony only tag is shorter ("Pony XL tag, not on the sites").
 - README: describes the new columns, the colors and how the prompt is read.
+- The three list limits ("Related tags", "Suggestions" and "Reverse aliases" shown per site) start at their highest value (10). The slider "Longest tag (words)" goes up to 10 (was 20).
+- The tag tables: a column is only as wide as its content (`style.css`), an almost empty column like "Suggestions" is not wide any more.
 
 ### Fixed
 - "Sort tags by" gave an `IndexError` when a table was empty.
+- Column "Related tags" showed `e621: []` for a tag without related tags (e621 gives the text `[]` for it, which was read as a tag name).
 
 ### Removed
 - Buttons "Count tokens", "Suggest blocks" and "Build blocks" (they were only in the development versions) with their code, the file `block_categories.txt` and the slider "Number of draws".
