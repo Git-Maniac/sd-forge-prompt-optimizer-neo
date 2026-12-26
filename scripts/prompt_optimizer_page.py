@@ -5,17 +5,19 @@
 # so the text you see in the boxes is the text that is measured (also if it is not generated yet).
 #
 #   - "Check tags"    looks up every tag on Danbooru and e621 and shows the number of posts
+#   - "Save lists"    saves both tag tables as CSV files
 #
 # The work is done by the files in the folder prompt_optimizer_lib:
 #   prompt_draw.py   opens the {a|b|c} choices and finds the tags
 #   tag_lookup.py    asks Danbooru and e621
+#   save_lists.py    writes the tables as CSV files
 # This file only builds the tab and connects the buttons. It does not change the generation.
 
 import html
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import gradio as gr
-from prompt_optimizer_lib import prompt_draw, tag_lookup
+from prompt_optimizer_lib import prompt_draw, save_lists, tag_lookup
 
 from modules import script_callbacks, shared, ui_extra_networks
 from modules.ui_extra_networks_user_metadata import UserMetadataEditor
@@ -120,12 +122,15 @@ def switch_check_button_on():
     return BUTTON_ON
 
 
-# The four outputs of the check: the message (with the warning), the two tables and the state of the button.
+# The five outputs of the check: the message (with the warning), the two tables, the state of the button "Check tags"
+# and the state of the button "Save lists" (it can be clicked as soon as one table has at least one row).
 # "rows" holds the rows of both tables ({"prompt": {tag: row}, "negative": {tag: row}}).
 def make_outputs(warning, text, rows, sort_by, button):
     prompt_table = make_table(list(rows["prompt"].values()), sort_by)
     negative_table = make_table(list(rows["negative"].values()), sort_by)
-    return warning + text, prompt_table, negative_table, button
+    has_rows = len(rows["prompt"]) > 0 or len(rows["negative"]) > 0
+    save_button = gr.update(interactive=has_rows)
+    return warning + text, prompt_table, negative_table, button, save_button
 
 
 # This is a generator: every "yield" updates the page, so the bar and the tables fill up while the tags are looked up.
@@ -283,6 +288,21 @@ def sort_tables_clicked(sort_by, prompt_rows, negative_rows):
 
 
 # ---------------------------------------------------------------------------
+# Button "Save lists"
+# ---------------------------------------------------------------------------
+
+# Saves the two tables as they are shown now. The checkpoint selected in the WebUI is part of the file names.
+def save_lists_clicked(prompt_rows, negative_rows):
+    checkpoint = getattr(shared.opts, "sd_model_checkpoint", "")
+    # the folder from the settings (read at every click, so a change works at once)
+    setting_text = getattr(shared.opts, "prompt_optimizer_save_folder", "")
+    folder = save_lists.get_save_folder(setting_text)
+
+    message = save_lists.save_lists(prompt_rows, negative_rows, checkpoint, folder)
+    return f"<div>{html.escape(message)}</div>"
+
+
+# ---------------------------------------------------------------------------
 # The prompt boxes of the page
 # ---------------------------------------------------------------------------
 
@@ -323,6 +343,11 @@ class PromptOptimizerEditor(UserMetadataEditor):
         with gr.Row():
             check_button = gr.Button("Check tags", variant="primary")
             stop_button = gr.Button("Stop")
+            # off until a table has content (the check switches it on, see make_outputs)
+            save_button = gr.Button("Save lists", interactive=False)
+
+        # the message of "Save lists" is shown right below the buttons
+        save_message = gr.HTML()
 
         tag_message = gr.HTML()
         sort_radio = gr.Radio(SORT_CHOICES, value=SORT_CHOICES[0], label="Sort tags by (most posts first)")
@@ -331,12 +356,13 @@ class PromptOptimizerEditor(UserMetadataEditor):
         gr.Markdown("**Negative prompt: tags**")
         negative_tag_table = gr.Dataframe(headers=TAG_HEADERS, datatype=TAG_DATATYPES, type="array", interactive=False, wrap=True, elem_classes=["prompt-optimizer-table"])
 
-        # the bar, the tables and the button are all outputs of the check, and Gradio's own bar is switched off.
-        # The check itself switches "Check tags" off while it runs and on again at the end (see check_tags_clicked).
+        # the bar, the tables and the two buttons are all outputs of the check, and Gradio's own bar is switched off.
+        # The check itself switches "Check tags" off while it runs and on again at the end (see check_tags_clicked),
+        # and it switches "Save lists" on when there is something to save.
         check_event = check_button.click(
             check_tags_clicked,
             inputs=[prompt_box, negative_box, sort_radio],
-            outputs=[tag_message, prompt_tag_table, negative_tag_table, check_button],
+            outputs=[tag_message, prompt_tag_table, negative_tag_table, check_button, save_button],
             show_progress="hidden",
         )
 
@@ -345,6 +371,14 @@ class PromptOptimizerEditor(UserMetadataEditor):
             sort_tables_clicked,
             inputs=[sort_radio, prompt_tag_table, negative_tag_table],
             outputs=[prompt_tag_table, negative_tag_table],
+            show_progress="hidden",
+        )
+
+        # the two tables as CSV files (the folder is a setting)
+        save_button.click(
+            save_lists_clicked,
+            inputs=[prompt_tag_table, negative_tag_table],
+            outputs=[save_message],
             show_progress="hidden",
         )
 

@@ -1,7 +1,7 @@
 # The settings of this extension (Settings -> Prompt Optimizer).
 
 import gradio as gr
-from prompt_optimizer_lib import tag_lookup
+from prompt_optimizer_lib import save_lists, tag_lookup
 
 from modules import script_callbacks, shared
 
@@ -41,6 +41,14 @@ def on_ui_settings():
     shared.opts.add_option(
         "prompt_optimizer_e621_url",
         shared.OptionInfo(tag_lookup.DEFAULT_SITE_URLS["e621"], "e621 URL", section=section),
+    )
+
+    # The folder of the button "Save lists". The default is written in save_lists.py only.
+    shared.opts.add_option(
+        "prompt_optimizer_save_folder",
+        shared.OptionInfo(save_lists.DEFAULT_SAVE_SETTING, 'Folder for "Save lists"', section=section).info(
+            "full path, or relative to the extension folder; ~ = your user folder, variables like %USERPROFILE% work; empty = saved_lists"
+        ),
     )
 
     # After this many days a saved Danbooru / e621 answer is asked again (0 = never).
@@ -84,11 +92,11 @@ def on_ui_settings():
     limit_settings = [
         ("max_tag_words", "Longest tag (words); a longer text is shown as a sentence", 1, 10, 1),
         ("max_related", "Related tags shown per site", 0, tag_lookup.FETCH_RELATED, 1),
-        ("max_related_posts", "Related tags: no tag with this many posts on (0 = never)", 0, 5000000, 100000),
-        ("min_related_similarity", "Related tags: lowest similarity (Danbooru only, 0 to 1)", 0, 1, 0.01),
-        ("no_related_from_posts", "No related tags from this many posts on (0 = never)", 0, 1000000, 10000),
         ("max_suggestions", "Suggestions shown per site", 0, tag_lookup.FETCH_SUGGESTIONS, 1),
         ("max_aliases", "Reverse aliases shown per site", 0, tag_lookup.FETCH_ALIASES, 1),
+        ("min_related_similarity", "Related tags: lowest similarity (Danbooru only, 0 to 1)", 0, 1, 0.01),
+        ("no_related_from_posts", "Skip related tags if the checked tag has this many posts or more (0 = no limit)", 0, 1000000, 10000),
+        ("max_related_posts", "Hide related tags that have this many posts or more (0 = no limit)", 0, 5000000, 100000),
     ]
     for name, text, lowest, highest, step in limit_settings:
         option = shared.OptionInfo(

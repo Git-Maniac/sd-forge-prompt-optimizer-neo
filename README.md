@@ -12,6 +12,7 @@ It adds a **Prompt Optimizer** tab to the Extra Networks area of the txt2img and
 2. Open the tab **Prompt Optimizer** in the Extra Networks area. The prompt and the negative prompt boxes are shown at the top of the tab (this works with the compact prompt layout of the WebUI). The tab reads the text of these boxes, also if it is not generated yet.
 3. Click **Check tags**. An orange bar shows "Checked x of y tags" while the tags are looked up, then "Checked x of y pairs" for the column "Posts with previous tag". **Check tags** can not be clicked while a check runs. **Stop** ends a running check (the answers so far stay in the tables and are saved to the cache).
 4. **Sort tags by** (Danbooru posts or e621 posts) sorts the tables again, without a new look up.
+5. **Save lists** (next to **Stop**; it can be clicked as soon as one of the tables has a row) saves both tables as two CSV files into the folder `saved_lists` of the extension (or the folder set in the settings), see below.
 
 ### Check tags
 
@@ -51,22 +52,27 @@ A tag with many posts is a tag the model knows well. A tag with few or no posts 
 - If there are not as many `{` as `}`, a warning in orange is shown above the bar. The check goes on, but the choices there are not opened, so some tags can be wrong.
 - A "tag" with more than 5 words (a setting, see below) is most likely a sentence. It gets the note `looks like a sentence`. Danbooru and e621 know only short tags, so write tags separated by commas.
 
+### Save lists
+
+The button writes `<checkpoint>_<date>_<time>_prompt_tags.csv` and `<checkpoint>_<date>_<time>_negative_tags.csv`, for example `ponyDiffusion_2026-12-26_14-30-05_prompt_tags.csv`. `<checkpoint>` is the checkpoint selected in the WebUI, without folder, file ending and hash. The files have all columns of the table, in the sort order of **Sort tags by**, without the row colors. The column "Wiki" holds the plain addresses. The separator is a semicolon and the encoding is UTF-8, so Excel with German settings opens them directly. An empty table gives a file with only the column names; if both tables are empty, nothing is saved.
+
 ## Settings
 
 All settings are in **Settings -> Prompt Optimizer**:
 
 - **Danbooru URL** and **e621 URL**: the addresses of the two sites (defaults `https://danbooru.donmai.us` and `https://e621.net`). Only the address of the site is needed, the extension adds the rest by itself. An empty address or one without `http://` or `https://` uses the default. Saved answers are kept per site name, not per address: after you change an address, use **Reset Tag Cache** if the new site gives other numbers.
+- **Folder for "Save lists"**: default is `saved_lists`, which is the folder `saved_lists` of the extension. A full path (like `D:\lists`) is used as it is, a relative path (also with `\` or `/` at the start) starts at the extension folder, an empty field means the default. `~` at the start means your user folder (`~\lists`), and Windows variables like `%USERPROFILE%` are replaced (a variable that does not exist stays as it is). The folder is made if it does not exist. Git ignores `saved_lists` and all `*.csv` files of the extension.
 - **Tag cache expires after (days, 0 = never)**: default 30. With 0 an answer never gets too old.
 - **Ask e621 for implications and reverse aliases**: default on. e621 is the slow site (2 requests per second), and these two questions are 2 of its 3 requests per tag. Switch off to check faster; the two columns then only have the Danbooru values. A tag saved without them gets them when its cache entry is asked again (or after **Reset Tag Cache**).
 - **Look up "Posts with previous tag"**: default on. Switch off to save 1 or 2 requests per tag (Danbooru is slow at counting pairs). The column stays empty.
 - **Limits of the table** (they only cut the lists when they are shown, so a change works at the next **Check tags** without new questions):
     - **Longest tag (words)**: default 5 (up to 10). A longer text gets the note `looks like a sentence`.
     - **Related tags shown per site**: default 10 (up to 10).
-    - **Related tags: lowest similarity** (Danbooru only, 0 to 1): default 0.12. A related tag below this is only a weak connection (it often appears with the tag but means something else). e621 gives no similarity.
-    - **Related tags: no tag with this many posts on**: default 1000000 (0 = never). A related tag with this many posts or more is left out. e621 gives mostly very common tags (like `female`, `mammal` or `solo`), which say nothing. The posts of the e621 related tags are asked in one extra request per tag (Danbooru gives them already). If you set a limit later after it was 0, use **Reset Tag Cache**.
-    - **No related tags from this many posts on**: default 100000 (0 = never). Such a tag is not even asked for related tags, to save a request. If you raise this value later, tags that were skipped get their related tags when their cache entry is asked again (or after **Reset Tag Cache**).
     - **Suggestions shown per site**: default 10 (up to 10).
     - **Reverse aliases shown per site**: default 10 (up to 10).
+    - **Related tags: lowest similarity** (Danbooru only, 0 to 1): default 0.12. A related tag below this is only a weak connection (it often appears with the tag but means something else). e621 gives no similarity.
+    - **Skip related tags if the checked tag has this many posts or more**: default 100000 (0 = no limit). Such a tag is not even asked for related tags, to save a request. If you raise this value later, tags that were skipped get their related tags when their cache entry is asked again (or after **Reset Tag Cache**).
+    - **Hide related tags that have this many posts or more**: default 1000000 (0 = no limit). A related tag with this many posts or more is left out. e621 gives mostly very common tags (like `female`, `mammal` or `solo`), which say nothing. The posts of the e621 related tags are asked in one extra request per tag (Danbooru gives them already). If you set a limit later after it was 0, use **Reset Tag Cache**.
 - **Reset Tag Cache**: deletes the cache file. All tags are asked again at the next **Check tags**.
 
 ## Tag cache

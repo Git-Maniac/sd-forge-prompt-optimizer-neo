@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### Added
+- Button "Save lists" next to "Stop" (active as soon as a table has a row): saves both tag tables as two CSV files (semicolon) into the folder `saved_lists`, named after the checkpoint, date and time.
+- Setting "Folder for 'Save lists'" (full path, or relative to the extension folder; `~` and `%NAME%` variables work).
 - Tab "Prompt Optimizer" in the Extra Networks area of txt2img and img2img (it reads the prompt and the negative prompt of the page) with the button "Check tags" (see README).
 - Tag tables are sorted from the most posts to the fewest. The choice "Sort tags by" (Danbooru posts or e621 posts) sorts the tables again without a new look up. While the tags are looked up, the tables are sorted at every step.
 - Saved tag answers (`cache/tag_cache.json`) expire: after 30 days (default) a tag is asked again on Danbooru and e621. Setting "Tag cache expires after (days, 0 = never)" in Settings -> Prompt Optimizer. Answers saved without a time are asked again once.
@@ -21,7 +23,7 @@
 - Note "looks like a sentence" for a tag with more than 5 words.
 - Warning above the bar when the prompt has not as many `{` as `}`.
 
-- Settings for the limits of the table: "Longest tag (words)", "Related tags shown per site", "Related tags: lowest similarity" (Danbooru only), "No related tags from this many posts on", "Suggestions shown per site" and "Reverse aliases shown per site". The lists are saved in full in the cache and cut when they are shown, so a changed limit works at once.
+- Settings for the limits of the table: "Longest tag (words)", "Related tags shown per site", "Related tags: lowest similarity" (Danbooru only), "Skip related tags if the checked tag has this many posts or more", "Suggestions shown per site" and "Reverse aliases shown per site". The lists are saved in full in the cache and cut when they are shown, so a changed limit works at once.
 - Setting "Look up Posts with previous tag": switch off to skip the pair questions (the column stays empty).
 - Setting "Ask e621 for implications and reverse aliases": switch off to check faster (e621 allows only about 2 requests per second).
 - No related tags for meta tags (like `highres`) and, by default, for tags with 100000 posts or more (their related tags are only the most common tags of the site). For Danbooru a related tag needs a similarity of at least 0.12.
@@ -34,7 +36,7 @@
 - The note of a Pony only tag is shorter ("Pony XL tag, not on the sites").
 - README: describes the new columns, the colors and how the prompt is read.
 - The three list limits ("Related tags", "Suggestions" and "Reverse aliases" shown per site) start at their highest value (10). The slider "Longest tag (words)" goes up to 10 (was 20).
-- Related tags with very many posts themselves (like `female`, `solo` or `mammal` on e621) are left out. New setting "Related tags: no tag with this many posts on" (default 1000000, 0 = never; a test on both sites showed that this leaves out the general tags and keeps the useful ones) (the posts of the e621 related tags come from one more request per tag). Saved answers are asked again once.
+- Related tags with very many posts themselves (like `female`, `solo` or `mammal` on e621) are left out. New setting "Hide related tags that have this many posts or more" (default 1000000, 0 = no limit; a test on both sites showed that this leaves out the general tags and keeps the useful ones) (the posts of the e621 related tags come from one more request per tag). Saved answers are asked again once.
 - New order of the table columns: Tag, Danbooru posts, e621 posts, Category, Aliases, Reverse aliases, Implies, Related tags, Posts with previous tag, Suggestions, Deprecated, Wiki, Note.
 - Column "Deprecated" names the site that says so (`Danbooru`, `e621` or both) instead of `yes`.
 - New table column "Aliases" with the tag that replaces the tag on a site. The note "alias of ..." is gone, the Note column keeps `not found`, errors and the other notes.
