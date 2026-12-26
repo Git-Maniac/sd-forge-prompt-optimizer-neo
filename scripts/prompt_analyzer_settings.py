@@ -1,7 +1,7 @@
-# The settings of this extension (Settings -> Prompt Optimizer).
+# The settings of this extension (Settings -> Prompt Analyzer).
 
 import gradio as gr
-from prompt_optimizer_lib import save_lists, tag_lookup
+from prompt_analyzer_lib import save_lists, tag_lookup
 
 from modules import script_callbacks, shared
 
@@ -9,7 +9,7 @@ from modules import script_callbacks, shared
 CACHE_DAYS_MAX = 365
 
 # The elem_id of the "Reset Tag Cache" button. Forge gives every setting the elem_id "setting_" + its key.
-RESET_KEY = "prompt_optimizer_reset_cache"
+RESET_KEY = "prompt_analyzer_reset_cache"
 RESET_ELEM_ID = "setting_" + RESET_KEY
 
 # The text on the button. It is also the "value" of the option: Forge writes the value of an option into
@@ -29,23 +29,23 @@ def make_reset_button(**kwargs):
 
 
 def on_ui_settings():
-    section = ("prompt_optimizer", "Prompt Optimizer")
+    section = ("prompt_analyzer", "Prompt Analyzer")
 
     # The order of the fields on the settings page is the order of the add_option calls below.
 
     # The addresses of the two sites (for example to use a mirror). The defaults are written in tag_lookup.py only.
     shared.opts.add_option(
-        "prompt_optimizer_danbooru_url",
+        "prompt_analyzer_danbooru_url",
         shared.OptionInfo(tag_lookup.DEFAULT_SITE_URLS["danbooru"], "Danbooru URL", section=section),
     )
     shared.opts.add_option(
-        "prompt_optimizer_e621_url",
+        "prompt_analyzer_e621_url",
         shared.OptionInfo(tag_lookup.DEFAULT_SITE_URLS["e621"], "e621 URL", section=section),
     )
 
     # The folder of the button "Save lists". The default is written in save_lists.py only.
     shared.opts.add_option(
-        "prompt_optimizer_save_folder",
+        "prompt_analyzer_save_folder",
         shared.OptionInfo(save_lists.DEFAULT_SAVE_SETTING, 'Folder for "Save lists"', section=section).info(
             "full path, or relative to the extension folder; ~ = your user folder, variables like %USERPROFILE% work; empty = saved_lists"
         ),
@@ -54,7 +54,7 @@ def on_ui_settings():
     # After this many days a saved Danbooru / e621 answer is asked again (0 = never).
     # The default is written in tag_lookup.py only.
     shared.opts.add_option(
-        "prompt_optimizer_cache_days",
+        "prompt_analyzer_cache_days",
         shared.OptionInfo(
             tag_lookup.CACHE_DAYS_DEFAULT,
             "Tag cache expires after (days, 0 = never)",
@@ -67,7 +67,7 @@ def on_ui_settings():
     # The pair numbers need 1 or 2 extra questions for every tag (Danbooru is slow at this), so they can be switched off.
     # The default is written in tag_lookup.py only.
     shared.opts.add_option(
-        "prompt_optimizer_pair_column",
+        "prompt_analyzer_pair_column",
         shared.OptionInfo(
             tag_lookup.PAIR_COLUMN_DEFAULT,
             'Look up "Posts with previous tag" (switch off to check faster; the column stays empty)',
@@ -78,7 +78,7 @@ def on_ui_settings():
     # e621 allows only about 2 requests per second, so its two extra questions make the check slow.
     # The default is written in tag_lookup.py only.
     shared.opts.add_option(
-        "prompt_optimizer_e621_extras",
+        "prompt_analyzer_e621_extras",
         shared.OptionInfo(
             tag_lookup.E621_EXTRAS_DEFAULT,
             "Ask e621 for implications and reverse aliases (switch off to check faster)",
@@ -111,7 +111,7 @@ def on_ui_settings():
         if name in ("no_related_from_posts", "max_related_posts"):
             option.info("Raised later: " + CACHE_HINT)
 
-        shared.opts.add_option(f"prompt_optimizer_{name}", option)
+        shared.opts.add_option(f"prompt_analyzer_{name}", option)
 
     # The button deletes the cache file. It is not a setting, so nothing is saved for it.
     reset_option = shared.OptionInfo(RESET_TEXT, "", make_reset_button, section=section)
@@ -122,9 +122,9 @@ def on_ui_settings():
 # The button was clicked: delete the cache file and tell the user
 def reset_cache_clicked():
     if tag_lookup.reset_cache():
-        gr.Info("Prompt Optimizer: the tag cache was deleted.")
+        gr.Info("Prompt Analyzer: the tag cache was deleted.")
     else:
-        gr.Info("Prompt Optimizer: there is no tag cache to delete.")
+        gr.Info("Prompt Analyzer: there is no tag cache to delete.")
 
 
 # Forge calls this for every box it creates. When the "Reset Tag Cache" button is made, its click is connected.

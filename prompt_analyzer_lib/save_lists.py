@@ -1,13 +1,13 @@
 # Writes the two tag tables (prompt and negative prompt) as CSV files into the folder "saved_lists"
 # (or into the folder written in the settings).
-# Used by the button "Save lists" of the Prompt Optimizer tab.
+# Used by the button "Save lists" of the Prompt Analyzer tab.
 
 import csv
 import os
 import re
 from datetime import datetime
 
-from prompt_optimizer_lib import tag_lookup
+from prompt_analyzer_lib import tag_lookup
 
 EXTENSION_FOLDER = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # The value of the setting at the start. It is a relative path, so it starts at the extension folder.
@@ -120,6 +120,6 @@ def save_lists(prompt_rows, negative_rows, checkpoint_title, folder):
         write_csv(os.path.join(folder, prompt_file), prompt_rows)
         write_csv(os.path.join(folder, negative_file), negative_rows)
     except (OSError, ValueError) as error:
-        return f"Could not save the lists in {folder}: {error}. Check the folder in Settings -> Prompt Optimizer."
+        return f"Could not save the lists in {folder}: {error}. Check the folder in Settings -> Prompt Analyzer."
 
     return f"Saved in {folder}: {prompt_file} and {negative_file}"

@@ -18,7 +18,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 # A neutral name for the requests. The sites ask for one.
-USER_AGENT = "prompt-optimizer-neo/1.0"
+USER_AGENT = "prompt-analyzer-neo/1.0"
 
 # The shortest time in seconds between the starts of two requests to the same site (the sites have rate limits:
 # e621 allows about 2 requests per second, Danbooru about 10). Several tags are asked at the same time, so all
@@ -79,7 +79,7 @@ FETCH_SUGGESTIONS = 10
 RELATED_CANDIDATES = 25
 
 
-# The limits of the table. These are the defaults of the settings (Settings -> Prompt Optimizer), set_limit() changes them.
+# The limits of the table. These are the defaults of the settings (Settings -> Prompt Analyzer), set_limit() changes them.
 # The only place where the defaults are written (the three list limits start at their maximum). The meaning of every limit:
 #   max_tag_words           a "tag" with more words than this is most likely a sentence (real tags are short, like "large_breasts")
 #   max_related             how many related tags are shown for one site (more would make the table too wide)
@@ -192,7 +192,7 @@ def reset_cache():
     try:
         os.remove(CACHE_FILE)
     except OSError as error:
-        print(f"[Prompt Optimizer] could not delete the cache: {error}")
+        print(f"[Prompt Analyzer] could not delete the cache: {error}")
         return False
 
     return True
@@ -204,7 +204,7 @@ def save_cache(cache):
         with open(CACHE_FILE, "w", encoding="utf-8") as file:
             json.dump(cache, file, ensure_ascii=False, indent=1)
     except OSError as error:
-        print(f"[Prompt Optimizer] could not save the cache: {error}")
+        print(f"[Prompt Analyzer] could not save the cache: {error}")
 
 
 # ---------------------------------------------------------------------------
@@ -403,7 +403,7 @@ def try_extra(function, default, *arguments):
     try:
         return function(*arguments)
     except Exception as error:
-        print(f"[Prompt Optimizer] extra lookup failed ({function.__name__}): {error}")
+        print(f"[Prompt Analyzer] extra lookup failed ({function.__name__}): {error}")
         return default
 
 
@@ -464,7 +464,7 @@ def look_up_on_site(site, tag):
             result["alias"] = alias
             result["alias_posts"] = get_post_count(site, alias) or 0
     except Exception as error:
-        print(f"[Prompt Optimizer] lookup failed at {site} / {tag}: {error}")
+        print(f"[Prompt Analyzer] lookup failed at {site} / {tag}: {error}")
         result["error"] = True
 
     return result
@@ -508,7 +508,7 @@ def look_up_combination(site, tag, partner):
             result["posts"] = int(answer.get("count", 0))
             result["capped"] = bool(answer.get("capped", False))
     except Exception as error:
-        print(f"[Prompt Optimizer] pair lookup failed at {site} / {tags}: {error}")
+        print(f"[Prompt Analyzer] pair lookup failed at {site} / {tags}: {error}")
         result["error"] = True
 
     return result

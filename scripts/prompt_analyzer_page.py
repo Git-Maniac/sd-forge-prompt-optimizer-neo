@@ -1,4 +1,4 @@
-# The "Prompt Optimizer" tab in the Extra Networks area of txt2img and img2img
+# The "Prompt Analyzer" tab in the Extra Networks area of txt2img and img2img
 # (next to Textual Inversion, Lora, Checkpoints, ... and "Prompts" of sd-forge-prompt-save-neo-v2).
 #
 # It reads the prompt and the negative prompt from the boxes of the page when a button is clicked,
@@ -7,7 +7,7 @@
 #   - "Check tags"    looks up every tag on Danbooru and e621 and shows the number of posts
 #   - "Save lists"    saves both tag tables as CSV files
 #
-# The work is done by the files in the folder prompt_optimizer_lib:
+# The work is done by the files in the folder prompt_analyzer_lib:
 #   prompt_draw.py   opens the {a|b|c} choices and finds the tags
 #   tag_lookup.py    asks Danbooru and e621
 #   save_lists.py    writes the tables as CSV files
@@ -17,7 +17,7 @@ import html
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import gradio as gr
-from prompt_optimizer_lib import prompt_draw, save_lists, tag_lookup
+from prompt_analyzer_lib import prompt_draw, save_lists, tag_lookup
 
 from modules import script_callbacks, shared, ui_extra_networks
 from modules.ui_extra_networks_user_metadata import UserMetadataEditor
@@ -37,7 +37,7 @@ SORT_CHOICES = ["Danbooru posts", "e621 posts"]
 
 # Gives the setting "Tag cache expires after (days)". A broken or empty value gives the default.
 def read_cache_days():
-    value = getattr(shared.opts, "prompt_optimizer_cache_days", tag_lookup.CACHE_DAYS_DEFAULT)
+    value = getattr(shared.opts, "prompt_analyzer_cache_days", tag_lookup.CACHE_DAYS_DEFAULT)
     try:
         return float(value)
     except (TypeError, ValueError):
@@ -46,25 +46,25 @@ def read_cache_days():
 
 # True if the setting "Look up posts with the previous tag" is on
 def read_pair_column():
-    return bool(getattr(shared.opts, "prompt_optimizer_pair_column", tag_lookup.PAIR_COLUMN_DEFAULT))
+    return bool(getattr(shared.opts, "prompt_analyzer_pair_column", tag_lookup.PAIR_COLUMN_DEFAULT))
 
 
 # Takes the two addresses from the settings (so a changed address is used at the next "Check tags")
 def apply_site_urls():
     for site in tag_lookup.DEFAULT_SITE_URLS:
-        url = getattr(shared.opts, f"prompt_optimizer_{site}_url", "")
+        url = getattr(shared.opts, f"prompt_analyzer_{site}_url", "")
         tag_lookup.set_site_url(site, url)
 
 
 # Takes the limits from the settings (so a changed limit is used at the next "Check tags")
 def apply_limits():
     for name in tag_lookup.DEFAULT_LIMITS:
-        tag_lookup.set_limit(name, getattr(shared.opts, f"prompt_optimizer_{name}", tag_lookup.DEFAULT_LIMITS[name]))
+        tag_lookup.set_limit(name, getattr(shared.opts, f"prompt_analyzer_{name}", tag_lookup.DEFAULT_LIMITS[name]))
 
 
 # Takes the setting "Ask e621 for implications and reverse aliases" (used at the next "Check tags")
 def apply_e621_extras():
-    tag_lookup.set_e621_extras(getattr(shared.opts, "prompt_optimizer_e621_extras", tag_lookup.E621_EXTRAS_DEFAULT))
+    tag_lookup.set_e621_extras(getattr(shared.opts, "prompt_analyzer_e621_extras", tag_lookup.E621_EXTRAS_DEFAULT))
 
 
 # Puts the rows in order, from the most posts to the fewest.
@@ -295,7 +295,7 @@ def sort_tables_clicked(sort_by, prompt_rows, negative_rows):
 def save_lists_clicked(prompt_rows, negative_rows):
     checkpoint = getattr(shared.opts, "sd_model_checkpoint", "")
     # the folder from the settings (read at every click, so a change works at once)
-    setting_text = getattr(shared.opts, "prompt_optimizer_save_folder", "")
+    setting_text = getattr(shared.opts, "prompt_analyzer_save_folder", "")
     folder = save_lists.get_save_folder(setting_text)
 
     message = save_lists.save_lists(prompt_rows, negative_rows, checkpoint, folder)
@@ -330,7 +330,7 @@ script_callbacks.on_after_component(on_after_component)
 
 # Forge makes the content of an Extra Networks tab with this "editor" class (its create_ui runs inside the tab).
 # We use it to build our own page. The cards and the edit dialog of the normal tabs are not needed.
-class PromptOptimizerEditor(UserMetadataEditor):
+class PromptAnalyzerEditor(UserMetadataEditor):
     def create_ui(self):
         # the boxes of this page ("txt2img" or "img2img"); if one is missing (should not happen), the tab has its own box
         prompt_box = prompt_boxes.get(f"{self.tabname}_prompt")
@@ -352,9 +352,9 @@ class PromptOptimizerEditor(UserMetadataEditor):
         tag_message = gr.HTML()
         sort_radio = gr.Radio(SORT_CHOICES, value=SORT_CHOICES[0], label="Sort tags by (most posts first)")
         gr.Markdown("**Prompt: tags**")
-        prompt_tag_table = gr.Dataframe(headers=TAG_HEADERS, datatype=TAG_DATATYPES, type="array", interactive=False, wrap=True, elem_classes=["prompt-optimizer-table"])
+        prompt_tag_table = gr.Dataframe(headers=TAG_HEADERS, datatype=TAG_DATATYPES, type="array", interactive=False, wrap=True, elem_classes=["prompt-analyzer-table"])
         gr.Markdown("**Negative prompt: tags**")
-        negative_tag_table = gr.Dataframe(headers=TAG_HEADERS, datatype=TAG_DATATYPES, type="array", interactive=False, wrap=True, elem_classes=["prompt-optimizer-table"])
+        negative_tag_table = gr.Dataframe(headers=TAG_HEADERS, datatype=TAG_DATATYPES, type="array", interactive=False, wrap=True, elem_classes=["prompt-analyzer-table"])
 
         # the bar, the tables and the two buttons are all outputs of the check, and Gradio's own bar is switched off.
         # The check itself switches "Check tags" off while it runs and on again at the end (see check_tags_clicked),
@@ -392,9 +392,9 @@ class PromptOptimizerEditor(UserMetadataEditor):
 
 
 # The page itself. It has no cards, so most functions are empty.
-class PromptOptimizerPage(ui_extra_networks.ExtraNetworksPage):
+class PromptAnalyzerPage(ui_extra_networks.ExtraNetworksPage):
     def __init__(self):
-        super().__init__("Prompt Optimizer")
+        super().__init__("Prompt Analyzer")
 
         # Show the prompt and the negative prompt box at the top of this tab, like the tab "Prompts" does.
         # (Forge moves the two boxes into the tab when it is opened. This works with the compact prompt layout.)
@@ -410,16 +410,16 @@ class PromptOptimizerPage(ui_extra_networks.ExtraNetworksPage):
     def allowed_directories_for_previews(self):
         return []
 
-    # no cards: the tab shows only the content of PromptOptimizerEditor
+    # no cards: the tab shows only the content of PromptAnalyzerEditor
     def create_html(self, tabname, *, empty=False):
         return ""
 
     def create_user_metadata_editor(self, ui, tabname):
-        return PromptOptimizerEditor(ui, tabname, self)
+        return PromptAnalyzerEditor(ui, tabname, self)
 
 
 def on_before_ui():
-    ui_extra_networks.register_page(PromptOptimizerPage())
+    ui_extra_networks.register_page(PromptAnalyzerPage())
 
 
 script_callbacks.on_before_ui(on_before_ui)

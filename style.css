@@ -1,8 +1,8 @@
-/* Settings -> Prompt Optimizer, and the tag tables of the Prompt Optimizer tab */
+/* Settings -> Prompt Analyzer, and the tag tables of the Prompt Analyzer tab */
 
 /* the button "Reset Tag Cache" is narrow (its text is short).
    Gradio makes a button as wide as its row, so the width is limited and the minimum width is switched off. */
-#setting_prompt_optimizer_reset_cache {
+#setting_prompt_analyzer_reset_cache {
     max-width: 11rem;
     min-width: 0 !important;
     margin-top: 1rem;    /* a little space above, so the button is not close to the slider */
@@ -16,7 +16,7 @@
    for this element is as specific as this one.
    Only the outer "table" gets this. In the visible table the header (thead) and the rows (tbody) are two blocks of their own
    (both width: 100% of the table): they must keep the same width, or the headers do not sit above their columns. */
-.prompt-optimizer-table table {
+.prompt-analyzer-table table {
     width: max-content !important;
     max-width: 100% !important;
 }

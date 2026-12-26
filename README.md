@@ -1,15 +1,15 @@
-# SD Forge Prompt Optimizer Neo
+# SD Forge Prompt Analyzer Neo
 
 An extension for [sd-webui-forge-neo](https://github.com/Haoming02/sd-webui-forge-classic). It works alone, no other extension is needed.
 
-It adds a **Prompt Optimizer** tab to the Extra Networks area of the txt2img and img2img pages (next to Lora, Checkpoints and so on). It reads the prompt and the negative prompt from the boxes of the page when you click the button, and helps to tune prompts for Pony XL and Illustrious XL:
+It adds a **Prompt Analyzer** tab to the Extra Networks area of the txt2img and img2img pages (next to Lora, Checkpoints and so on). It reads the prompt and the negative prompt from the boxes of the page when you click the button, and helps to tune prompts for Pony XL and Illustrious XL:
 
 - **Check tags**: looks up every tag of the prompt and the negative prompt on Danbooru and e621 and shows the number of posts, aliases and tags that are not known. Only tag names are sent. Pony only tags (`score_*`, `source_*`, `rating_*`) are not on these sites and are marked. The rows are colored (green, yellow, red) and sorted from the most posts to the fewest (Pony only tags always come last, after the unknown tags with 0 posts).
 
 ## How to use
 
 1. Write the prompt and the negative prompt in txt2img or img2img as usual.
-2. Open the tab **Prompt Optimizer** in the Extra Networks area. The prompt and the negative prompt boxes are shown at the top of the tab (this works with the compact prompt layout of the WebUI). The tab reads the text of these boxes, also if it is not generated yet.
+2. Open the tab **Prompt Analyzer** in the Extra Networks area. The prompt and the negative prompt boxes are shown at the top of the tab (this works with the compact prompt layout of the WebUI). The tab reads the text of these boxes, also if it is not generated yet.
 3. Click **Check tags**. An orange bar shows "Checked x of y tags" while the tags are looked up, then "Checked x of y pairs" for the column "Posts with previous tag". **Check tags** can not be clicked while a check runs. **Stop** ends a running check (the answers so far stay in the tables and are saved to the cache).
 4. **Sort tags by** (Danbooru posts or e621 posts) sorts the tables again, without a new look up.
 5. **Save lists** (next to **Stop**; it can be clicked as soon as one of the tables has a row) saves both tables as two CSV files into the folder `saved_lists` of the extension (or the folder set in the settings), see below.
@@ -58,7 +58,7 @@ The button writes `<checkpoint>_<date>_<time>_prompt_tags.csv` and `<checkpoint>
 
 ## Settings
 
-All settings are in **Settings -> Prompt Optimizer**:
+All settings are in **Settings -> Prompt Analyzer**:
 
 - **Danbooru URL** and **e621 URL**: the addresses of the two sites (defaults `https://danbooru.donmai.us` and `https://e621.net`). Only the address of the site is needed, the extension adds the rest by itself. An empty address or one without `http://` or `https://` uses the default. Saved answers are kept per site name, not per address: after you change an address, use **Reset Tag Cache** if the new site gives other numbers.
 - **Folder for "Save lists"**: default is `saved_lists`, which is the folder `saved_lists` of the extension. A full path (like `D:\lists`) is used as it is, a relative path (also with `\` or `/` at the start) starts at the extension folder, an empty field means the default. `~` at the start means your user folder (`~\lists`), and Windows variables like `%USERPROFILE%` are replaced (a variable that does not exist stays as it is). The folder is made if it does not exist. Git ignores `saved_lists` and all `*.csv` files of the extension.
@@ -86,7 +86,7 @@ An answer with 0 posts (on Danbooru or on e621) is shown in the table but not ke
 Go to the `extensions` folder of the WebUI and run:
 
 ```
-git clone https://github.com/Git-Maniac/sd-forge-prompt-optimizer-neo.git
+git clone https://github.com/Git-Maniac/sd-forge-prompt-analyzer-neo.git
 ```
 
 Then restart the WebUI.
