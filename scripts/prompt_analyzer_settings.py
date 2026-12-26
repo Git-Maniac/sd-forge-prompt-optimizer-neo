@@ -19,7 +19,7 @@ RESET_TEXT = "Reset Tag Cache"
 
 # The small gray text under a setting. These two settings decide which questions are asked, so a tag that is already
 # in the cache keeps its old answer. The text is written here, only once.
-CACHE_HINT = 'Press "Reset Tag Cache" below'
+CACHE_HINT = 'After change press "Reset Tag Cache" below'
 
 
 # The button of the settings page. Settings normally have a label and a value, a button has only a text,
