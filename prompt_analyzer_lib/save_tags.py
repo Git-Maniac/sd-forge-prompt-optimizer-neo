@@ -1,6 +1,6 @@
-# Writes the two tag tables (prompt and negative prompt) as CSV files into the folder "saved_lists"
+# Writes the two tag tables (prompt and negative prompt) as CSV files into the folder "saved_tags"
 # (or into the folder written in the settings).
-# Used by the button "Save lists" of the Prompt Analyzer tab.
+# Used by the button "Save tags" of the Prompt Analyzer tab.
 
 import csv
 import os
@@ -11,7 +11,7 @@ from prompt_analyzer_lib import tag_lookup
 
 EXTENSION_FOLDER = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # The value of the setting at the start. It is a relative path, so it starts at the extension folder.
-DEFAULT_SAVE_SETTING = "saved_lists"
+DEFAULT_SAVE_SETTING = "saved_tags"
 
 # The folder that is used if the setting is empty
 DEFAULT_SAVE_FOLDER = os.path.join(EXTENSION_FOLDER, DEFAULT_SAVE_SETTING)
@@ -102,7 +102,7 @@ def write_csv(path, rows):
 
 
 # Saves both tables and gives a message for the page
-def save_lists(prompt_rows, negative_rows, checkpoint_title, folder):
+def save_tags(prompt_rows, negative_rows, checkpoint_title, folder):
     prompt_rows = remove_empty_rows(prompt_rows)
     negative_rows = remove_empty_rows(negative_rows)
 
@@ -120,6 +120,6 @@ def save_lists(prompt_rows, negative_rows, checkpoint_title, folder):
         write_csv(os.path.join(folder, prompt_file), prompt_rows)
         write_csv(os.path.join(folder, negative_file), negative_rows)
     except (OSError, ValueError) as error:
-        return f"Could not save the lists in {folder}: {error}. Check the folder in Settings -> Prompt Analyzer."
+        return f"Could not save the tags in {folder}: {error}. Check the folder in Settings -> Prompt Analyzer."
 
     return f"Saved in {folder}: {prompt_file} and {negative_file}"

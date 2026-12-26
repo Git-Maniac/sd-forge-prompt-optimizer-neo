@@ -3,8 +3,8 @@
 ## [Unreleased]
 
 ### Added
-- Button "Save lists" next to "Stop" (active as soon as a table has a row): saves both tag tables as two CSV files (semicolon) into the folder `saved_lists`, named after the checkpoint, date and time.
-- Setting "Folder for 'Save lists'" (full path, or relative to the extension folder; `~` and `%NAME%` variables work).
+- Button "Save tags" next to "Stop" (active when no check runs and a table has a row): saves both tag tables as two CSV files (semicolon) into the folder `saved_tags`, named after the checkpoint, date and time.
+- Setting "Folder for 'Save tags'" (full path, or relative to the extension folder; `~` and `%NAME%` variables work).
 - Tab "Prompt Analyzer" in the Extra Networks area of txt2img and img2img (it reads the prompt and the negative prompt of the page) with the button "Check tags" (see README).
 - Tag tables are sorted from the most posts to the fewest. The choice "Sort tags by" (Danbooru posts or e621 posts) sorts the tables again without a new look up. While the tags are looked up, the tables are sorted at every step.
 - Saved tag answers (`cache/tag_cache.json`) expire: after 30 days (default) a tag is asked again on Danbooru and e621. Setting "Tag cache expires after (days, 0 = never)" in Settings -> Prompt Analyzer. Answers saved without a time are asked again once.
@@ -16,7 +16,7 @@
 - README: describes the sorting and the tag cache (expiry and reset).
 - Settings "Danbooru URL" and "e621 URL": the two addresses can be changed (defaults `https://danbooru.donmai.us` and `https://e621.net`). An empty address or one without `http://` or `https://` uses the default.
 - README: new sections "How to use" and "Settings", the columns of both tables are explained.
-- "Check tags" shows a bar while the tags are looked up (orange, "Checked x of y tags") and fills the tables step by step. "Stop" ends the check and keeps the rows found so far.
+- "Check tags" shows a bar while the tags are looked up (orange, "Checked x of y tags") and fills the tables step by step. "Stop" (only active while a check runs) ends the check and keeps the rows found so far.
 - The rows of the tag tables are colored: green (posts on both sites), yellow (no posts on one site), red (no posts on both sites). Pony only tags and failed look ups get no color.
 - New table columns: "Category", "Deprecated" (Danbooru only), "Implies", "Related tags" and "Suggestions" (similar tags for a tag with no posts on both sites).
 - New table columns: "Reverse aliases" (other spellings that lead to the tag), "Posts with previous tag" (how many posts have the tag and the tag before it together; the answers of the pairs are cached) and "Wiki" (links to the wiki pages).

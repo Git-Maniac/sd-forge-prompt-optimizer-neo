@@ -1,7 +1,7 @@
 # The settings of this extension (Settings -> Prompt Analyzer).
 
 import gradio as gr
-from prompt_analyzer_lib import save_lists, tag_lookup
+from prompt_analyzer_lib import save_tags, tag_lookup
 
 from modules import script_callbacks, shared
 
@@ -43,11 +43,11 @@ def on_ui_settings():
         shared.OptionInfo(tag_lookup.DEFAULT_SITE_URLS["e621"], "e621 URL", section=section),
     )
 
-    # The folder of the button "Save lists". The default is written in save_lists.py only.
+    # The folder of the button "Save tags". The default is written in save_tags.py only.
     shared.opts.add_option(
         "prompt_analyzer_save_folder",
-        shared.OptionInfo(save_lists.DEFAULT_SAVE_SETTING, 'Folder for "Save lists"', section=section).info(
-            "full path, or relative to the extension folder; ~ = your user folder, variables like %USERPROFILE% work; empty = saved_lists"
+        shared.OptionInfo(save_tags.DEFAULT_SAVE_SETTING, 'Folder for "Save tags"', section=section).info(
+            "full path, or relative to the extension folder; ~ = your user folder, variables like %USERPROFILE% work; empty = saved_tags"
         ),
     )
 

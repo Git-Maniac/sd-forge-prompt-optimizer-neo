@@ -5,19 +5,19 @@
 # so the text you see in the boxes is the text that is measured (also if it is not generated yet).
 #
 #   - "Check tags"    looks up every tag on Danbooru and e621 and shows the number of posts
-#   - "Save lists"    saves both tag tables as CSV files
+#   - "Save tags"    saves both tag tables as CSV files
 #
 # The work is done by the files in the folder prompt_analyzer_lib:
 #   prompt_draw.py   opens the {a|b|c} choices and finds the tags
 #   tag_lookup.py    asks Danbooru and e621
-#   save_lists.py    writes the tables as CSV files
+#   save_tags.py    writes the tables as CSV files
 # This file only builds the tab and connects the buttons. It does not change the generation.
 
 import html
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import gradio as gr
-from prompt_analyzer_lib import prompt_draw, save_lists, tag_lookup
+from prompt_analyzer_lib import prompt_draw, save_tags, tag_lookup
 
 from modules import script_callbacks, shared, ui_extra_networks
 from modules.ui_extra_networks_user_metadata import UserMetadataEditor
@@ -112,25 +112,33 @@ def make_bracket_warning(prompt, negative):
     return f'<div style="color:{WARNING_COLOR}; margin-bottom:6px;">{html.escape(message)}</div>'
 
 
-# The two states of the button "Check tags": while the check runs it can not be clicked again
-# (a second click would start a second check). The check switches it off with its first answer and on with its last.
-BUTTON_OFF = gr.update(interactive=False)
-BUTTON_ON = gr.update(interactive=True)
+# The states of the buttons "Check tags", "Stop" and "Save tags". The rules are written here only:
+#   - "Check tags" can be clicked if no check runs (a second click would start a second check)
+#   - "Stop" can be clicked if a check runs
+#   - "Save tags" can be clicked if no check runs and a table has at least one row
+#     (during a check the tables are only half filled)
+def make_button_states(running, has_rows):
+    check_button = gr.update(interactive=not running)
+    stop_button = gr.update(interactive=running)
+    save_button = gr.update(interactive=has_rows and not running)
+    return check_button, stop_button, save_button
 
 
-def switch_check_button_on():
-    return BUTTON_ON
+# "Stop" was clicked: no check is running any more. The tables tell if there is something to save.
+def stop_clicked(prompt_rows, negative_rows):
+    rows = save_tags.remove_empty_rows(prompt_rows) + save_tags.remove_empty_rows(negative_rows)
+    return make_button_states(running=False, has_rows=len(rows) > 0)
 
 
-# The five outputs of the check: the message (with the warning), the two tables, the state of the button "Check tags"
-# and the state of the button "Save lists" (it can be clicked as soon as one table has at least one row).
+# The six outputs of the check: the message (with the warning), the two tables and the states of the three buttons
+# ("running" says if the check goes on, see make_button_states).
 # "rows" holds the rows of both tables ({"prompt": {tag: row}, "negative": {tag: row}}).
-def make_outputs(warning, text, rows, sort_by, button):
+def make_outputs(warning, text, rows, sort_by, running):
     prompt_table = make_table(list(rows["prompt"].values()), sort_by)
     negative_table = make_table(list(rows["negative"].values()), sort_by)
     has_rows = len(rows["prompt"]) > 0 or len(rows["negative"]) > 0
-    save_button = gr.update(interactive=has_rows)
-    return warning + text, prompt_table, negative_table, button, save_button
+    check_button, stop_button, save_button = make_button_states(running, has_rows)
+    return warning + text, prompt_table, negative_table, check_button, stop_button, save_button
 
 
 # This is a generator: every "yield" updates the page, so the bar and the tables fill up while the tags are looked up.
@@ -149,7 +157,7 @@ def check_tags_clicked(prompt, negative, sort_by):
 
     if len(prompt_tags) + len(negative_tags) == 0:
         message = "No tags found in the prompt and in the negative prompt."
-        yield make_outputs(warning, message, rows, sort_by, BUTTON_ON)
+        yield make_outputs(warning, message, rows, sort_by, running=False)
         return
 
     # every tag once (a tag can be in both lists); the Pony tags are not looked up, their rows are made at once
@@ -170,9 +178,9 @@ def check_tags_clicked(prompt, negative, sort_by):
 
     total = done + len(lookup_tags)
 
-    # switch the button off at once
+    # switch "Check tags" off and "Stop" on at once
     bar = make_progress_bar(done, total, f"Checking {len(lookup_tags)} tags ...")
-    yield make_outputs(warning, bar, rows, sort_by, BUTTON_OFF)
+    yield make_outputs(warning, bar, rows, sort_by, running=True)
 
     cache = tag_lookup.load_cache()
     max_age_days = read_cache_days()
@@ -199,7 +207,7 @@ def check_tags_clicked(prompt, negative, sort_by):
 
             done += 1
             bar = make_progress_bar(done, total, f"Checked {done} of {total} tags: {tag}")
-            yield make_outputs(warning, bar, rows, sort_by, BUTTON_OFF)
+            yield make_outputs(warning, bar, rows, sort_by, running=True)
 
             # save every 10 tags, so a stop or a crash does not lose the answers
             if done % 10 == 0:
@@ -232,7 +240,7 @@ def check_tags_clicked(prompt, negative, sort_by):
 
             pairs_done += 1
             bar = make_progress_bar(pairs_done, len(pairs), f"Checked {pairs_done} of {len(pairs)} pairs: {partner} + {tag}")
-            yield make_outputs(warning, bar, rows, sort_by, BUTTON_OFF)
+            yield make_outputs(warning, bar, rows, sort_by, running=True)
     finally:
         # also after "Stop": the waiting tags are not started, the running ones end by themselves (they write nothing)
         pool.shutdown(wait=False, cancel_futures=True)
@@ -240,7 +248,7 @@ def check_tags_clicked(prompt, negative, sort_by):
 
     message = f"Done: {len(prompt_tags)} tags in the prompt, {len(negative_tags)} in the negative prompt "
     message += "(all choices, each tag once)."
-    yield make_outputs(warning, message, rows, sort_by, BUTTON_ON)
+    yield make_outputs(warning, message, rows, sort_by, running=False)
 
 
 # The row colors (a soft background, so the text stays readable in the light and in the dark theme).
@@ -288,17 +296,17 @@ def sort_tables_clicked(sort_by, prompt_rows, negative_rows):
 
 
 # ---------------------------------------------------------------------------
-# Button "Save lists"
+# Button "Save tags"
 # ---------------------------------------------------------------------------
 
 # Saves the two tables as they are shown now. The checkpoint selected in the WebUI is part of the file names.
-def save_lists_clicked(prompt_rows, negative_rows):
+def save_tags_clicked(prompt_rows, negative_rows):
     checkpoint = getattr(shared.opts, "sd_model_checkpoint", "")
     # the folder from the settings (read at every click, so a change works at once)
     setting_text = getattr(shared.opts, "prompt_analyzer_save_folder", "")
-    folder = save_lists.get_save_folder(setting_text)
+    folder = save_tags.get_save_folder(setting_text)
 
-    message = save_lists.save_lists(prompt_rows, negative_rows, checkpoint, folder)
+    message = save_tags.save_tags(prompt_rows, negative_rows, checkpoint, folder)
     return f"<div>{html.escape(message)}</div>"
 
 
@@ -342,11 +350,12 @@ class PromptAnalyzerEditor(UserMetadataEditor):
 
         with gr.Row():
             check_button = gr.Button("Check tags", variant="primary")
-            stop_button = gr.Button("Stop")
-            # off until a table has content (the check switches it on, see make_outputs)
-            save_button = gr.Button("Save lists", interactive=False)
+            # off until a check runs
+            stop_button = gr.Button("Stop", interactive=False)
+            # off until a check has ended and a table has content (see make_button_states)
+            save_button = gr.Button("Save tags", interactive=False)
 
-        # the message of "Save lists" is shown right below the buttons
+        # the message of "Save tags" is shown right below the buttons
         save_message = gr.HTML()
 
         tag_message = gr.HTML()
@@ -356,13 +365,12 @@ class PromptAnalyzerEditor(UserMetadataEditor):
         gr.Markdown("**Negative prompt: tags**")
         negative_tag_table = gr.Dataframe(headers=TAG_HEADERS, datatype=TAG_DATATYPES, type="array", interactive=False, wrap=True, elem_classes=["prompt-analyzer-table"])
 
-        # the bar, the tables and the two buttons are all outputs of the check, and Gradio's own bar is switched off.
-        # The check itself switches "Check tags" off while it runs and on again at the end (see check_tags_clicked),
-        # and it switches "Save lists" on when there is something to save.
+        # the bar, the tables and the three buttons are all outputs of the check, and Gradio's own bar is switched off.
+        # The check itself sets the states of the three buttons with every answer (see make_button_states).
         check_event = check_button.click(
             check_tags_clicked,
             inputs=[prompt_box, negative_box, sort_radio],
-            outputs=[tag_message, prompt_tag_table, negative_tag_table, check_button, save_button],
+            outputs=[tag_message, prompt_tag_table, negative_tag_table, check_button, stop_button, save_button],
             show_progress="hidden",
         )
 
@@ -376,15 +384,15 @@ class PromptAnalyzerEditor(UserMetadataEditor):
 
         # the two tables as CSV files (the folder is a setting)
         save_button.click(
-            save_lists_clicked,
+            save_tags_clicked,
             inputs=[prompt_tag_table, negative_tag_table],
             outputs=[save_message],
             show_progress="hidden",
         )
 
         # "Stop" ends the running tag check (the answers so far are already in the cache and in the tables)
-        # (a stopped check does not reach its last answer, so "Stop" switches "Check tags" on again itself)
-        stop_button.click(switch_check_button_on, inputs=None, outputs=[check_button], cancels=[check_event], queue=False)
+        # (a stopped check does not reach its last answer, so "Stop" sets the three buttons itself)
+        stop_button.click(stop_clicked, inputs=[prompt_tag_table, negative_tag_table], outputs=[check_button, stop_button, save_button], cancels=[check_event], queue=False)
 
     # Forge calls this with the gallery; the tab has nothing to connect to it
     def setup_ui(self, gallery):
